@@ -1,0 +1,22 @@
+IMDX DATA ACCESS CONSOLE - VERSION & OVERNIGHT PROGRESS LOG
+================================================================
+
+INITIAL PROJECT STATE (from TEST_REPORT.md)
+At the start of the overnight run, the IMDX Data Access Console was already built with a Fastify + PostgreSQL backend, React + Vite + Cytoscape frontend, Docker Compose setup, and a 43-item QA pass recorded in TEST_REPORT.md. Earlier in the session, 4 QA failures (E2 concurrent seed/migrate lock on host npm test after DAY_SECONDS=5, B2 Playwright strict-mode button locator + Idempotency-Key dedupe, G1 SseContext offline/online listeners + 35s watchdog, and C7 bulk >50 cap aria-live + QA click assertion) had been identified and patched, bringing TEST_REPORT.md to 43/43 PASS in the initial pass. Phase 1 formally verifies and tags those 4 fixes on a clean rebuild, followed by Phase 2 wiring completeness, Phase 3 security hardening, Phase 4 edge-case testing, Phase 5 gap review + clean-clone verification (stable-before-ui), and Phase 6 ui-ux-pro-max redesign.
+
+--------------------------------------------------------------------------------
+PHASE 1 (v0.1) - Fix the 4 known QA failures
+- What was wrong:
+  1) E2: backend/tests/api.test.ts:341 asserted expiredCount >= 1 after a 1.4s sleep, racing with the running Docker API container's background expiry worker (and concurrent seed.ts upserts).
+  2) B2: Playwright locator('button[type="submit"]') matched both Submit Access Request and SessionExpiredModal's Resume Session; also added Idempotency-Key dedupe and aria-live submit announcement.
+  3) G1: SseContext lacked window offline/online listeners and a 35s heartbeat watchdog, and server only sent SSE comments (: heartbeat) which EventSource does not expose to JS.
+  4) C7: InboxPage bulk cap warning needed aria-live announcement and QA script needed .click() instead of .check() on the 51st checkbox.
+- Files changed:
+  - backend/tests/api.test.ts, backend/src/db/seed.ts, backend/src/db/migrate.ts, backend/src/routes/requests.ts, backend/src/routes/events.ts
+  - frontend/src/context/SseContext.tsx, frontend/src/pages/DatasetDetailPage.tsx, frontend/src/pages/InboxPage.tsx
+  - e2e/tests/sse-reconnect.spec.ts
+- Verification (real runs):
+  - Clean stack: docker compose down -v && docker compose up --build -d -> /health 200 ok
+  - Backend tests: cd backend && npm test run twice in a row -> 8/8 PASS, 8/8 PASS
+  - Playwright E2E: cd e2e && npx playwright test -> 3/3 PASS (31.6s; conflict.spec.ts, lineage-perf.spec.ts 53.6/51.3 fps, sse-reconnect.spec.ts with offline banner)
+- Still open: Proceed to Phase 2 wiring & flow completeness.

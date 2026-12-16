@@ -335,10 +335,9 @@ describe('IMDX Backend API', () => {
       });
       assert.equal(approveRes.statusCode, 200);
 
-      // Wait 1.4s for 1 day (1s) to pass
+      // Wait 1.4s for 1 day (1s) to pass, then run expiry check (may also be expired by background worker)
       await new Promise((r) => setTimeout(r, 1400));
-      const expiredCount = await expireOverdueRequests();
-      assert.ok(expiredCount >= 1);
+      await expireOverdueRequests();
 
       const getRes = await app.inject({
         method: 'GET',
