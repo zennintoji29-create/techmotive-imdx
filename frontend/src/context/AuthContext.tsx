@@ -7,6 +7,7 @@ interface AuthContextValue {
   user: User | null;
   token: string | null;
   daySeconds: number;
+  serverOffsetMs: number;
   sessionExpired: boolean;
   login: (username: string, password: string) => Promise<User>;
   logout: () => void;
@@ -30,6 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const [daySeconds, setDaySeconds] = useState<number>(86400);
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
   const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
@@ -39,9 +41,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    apiFetch<{ day_seconds: number }>('/config')
+    apiFetch<{ day_seconds: number; server_time?: string }>('/config')
       .then((cfg) => {
         if (cfg.day_seconds > 0) setDaySeconds(cfg.day_seconds);
+        if (cfg.server_time) {
+          setServerOffsetMs(Date.parse(cfg.server_time) - Date.now());
+        }
       })
       .catch(() => {
         // default 86400
@@ -80,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         token,
         daySeconds,
+        serverOffsetMs,
         sessionExpired,
         login,
         logout,

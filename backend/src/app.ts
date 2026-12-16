@@ -93,7 +93,10 @@ export async function buildApp() {
   });
 
   app.get('/config', async () => {
-    return { day_seconds: config.daySeconds };
+    return {
+      day_seconds: config.daySeconds,
+      server_time: new Date().toISOString(),
+    };
   });
 
   await app.register(authRoutes);

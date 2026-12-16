@@ -4,7 +4,11 @@ import { pool } from './db/pool';
 import { runMigrations } from './db/migrate';
 import { runSeed } from './db/seed';
 import { startPgListener, stopPgListener } from './services/events';
-import { startExpiryWorker, stopExpiryWorker } from './services/expiry';
+import {
+  expireOverdueRequests,
+  startExpiryWorker,
+  stopExpiryWorker,
+} from './services/expiry';
 
 async function assertNonSuperuserAppPool() {
   const { rows } = await pool.query(
@@ -18,10 +22,11 @@ async function assertNonSuperuserAppPool() {
 }
 
 async function start() {
-  // Idempotent migrate + seed on startup (safe for clean clones & PaaS deploys)
+  // Idempotent migrate + seed + expiry catch-up on startup
   await runMigrations();
   await runSeed();
   await assertNonSuperuserAppPool();
+  await expireOverdueRequests();
 
   const app = await buildApp();
   await startPgListener();

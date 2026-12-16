@@ -16,6 +16,7 @@ let aliceToken = '';
 let bobToken = '';
 let auditorToken = '';
 let aliceDatasetId = '';
+let aliceDatasetId2 = '';
 let nonAliceDatasetId = '';
 
 async function loginAs(username: string): Promise<string> {
@@ -42,12 +43,19 @@ describe('IMDX Backend API', () => {
     auditorToken = await loginAs('auditor');
 
     const { rows: aliceDs } = await pool.query(
-      `SELECT id FROM datasets WHERE owner_team @> ARRAY['alice']::text[] ORDER BY id LIMIT 1`
+      `SELECT id FROM datasets WHERE owner_team @> ARRAY['alice']::text[] ORDER BY id LIMIT 2`
     );
     aliceDatasetId = aliceDs[0].id;
+    aliceDatasetId2 = aliceDs[1].id;
 
     const { rows: otherDs } = await pool.query(
-      `SELECT id FROM datasets WHERE NOT (owner_team @> ARRAY['alice']::text[]) ORDER BY id LIMIT 1`
+      `SELECT d.id FROM datasets d
+       WHERE NOT (d.owner_team @> ARRAY['alice']::text[])
+         AND NOT EXISTS (
+           SELECT 1 FROM access_requests ar
+           WHERE ar.dataset_id = d.id AND ar.status = 'pending'
+         )
+       ORDER BY d.id LIMIT 1`
     );
     nonAliceDatasetId = otherDs[0].id;
   });
@@ -100,6 +108,14 @@ describe('IMDX Backend API', () => {
       headers: { authorization: `Bearer ${auditorToken}` },
     });
     assert.equal(audRes.statusCode, 200);
+
+    // Clean up pending request so subsequent tests on aliceDatasetId are not blocked by DUPLICATE_PENDING
+    await app.inject({
+      method: 'POST',
+      url: `/requests/${reqId}/transition`,
+      headers: { authorization: `Bearer ${aliceToken}` },
+      payload: { action: 'deny', reason: 'IDOR test cleanup' },
+    });
   });
 
   it('rejects illegal state machine transitions', async () => {
@@ -197,13 +213,13 @@ describe('IMDX Backend API', () => {
     });
     const id1 = r1.json().request.id;
 
-    // 2. Already denied request (will conflict)
+    // 2. Already denied request (will conflict, on distinct alice dataset)
     const r2 = await app.inject({
       method: 'POST',
       url: '/requests',
       headers: { authorization: `Bearer ${consumer1Token}` },
       payload: {
-        dataset_id: aliceDatasetId,
+        dataset_id: aliceDatasetId2,
         purpose: 'Bulk test item 2 that will be pre-denied for conflict',
         days: 10,
       },

@@ -302,6 +302,20 @@ export async function requestRoutes(app: FastifyInstance) {
         }
         const ds = dsRows[0];
 
+        const { rows: dupRows } = await client.query(
+          `SELECT id FROM access_requests
+           WHERE requester_id = $1 AND dataset_id = $2 AND status = 'pending'
+           LIMIT 1`,
+          [user.id, dataset_id]
+        );
+        if (dupRows.length > 0) {
+          throw new AppError(
+            409,
+            'DUPLICATE_PENDING',
+            'You already have a pending access request for this dataset.'
+          );
+        }
+
         const { rows: reqRows } = await client.query(
           `INSERT INTO access_requests (dataset_id, requester_id, purpose, requested_days, status)
            VALUES ($1, $2, $3, $4, 'pending')
@@ -493,9 +507,10 @@ export async function requestRoutes(app: FastifyInstance) {
     '/requests/bulk',
     { preHandler: [authenticate, requireRole('owner')] },
     async (request, reply) => {
-      const { ids, action, reason, granted_days } = bulkSchema.parse(
+      const { ids: rawIds, action, reason, granted_days } = bulkSchema.parse(
         request.body
       );
+      const ids = Array.from(new Set(rawIds));
 
       const results = [];
       for (const reqId of ids) {

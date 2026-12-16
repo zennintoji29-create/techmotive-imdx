@@ -94,6 +94,23 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
         resetWatchdog();
       });
 
+      let pendingAnnounceCount = 0;
+      let lastAnnounceText = '';
+      let announceTimer: number | null = null;
+      const queueAnnounce = (text: string) => {
+        pendingAnnounceCount++;
+        lastAnnounceText = text;
+        if (announceTimer !== null) clearTimeout(announceTimer);
+        announceTimer = window.setTimeout(() => {
+          if (pendingAnnounceCount === 1) {
+            setAnnouncement(lastAnnounceText);
+          } else {
+            setAnnouncement(`${pendingAnnounceCount} access requests updated.`);
+          }
+          pendingAnnounceCount = 0;
+        }, 400);
+      };
+
       es.addEventListener('audit_event', (ev) => {
         resetWatchdog();
         const msg = ev as MessageEvent;
@@ -108,15 +125,15 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
 
           const dsLabel = payload.dataset_name || payload.dataset_id;
           if (payload.to_state === 'approved') {
-            setAnnouncement(
+            queueAnnounce(
               `Request for ${dsLabel} was approved for ${payload.granted_days} days.`
             );
           } else if (payload.to_state === 'denied') {
-            setAnnouncement(`Request for ${dsLabel} was denied.`);
+            queueAnnounce(`Request for ${dsLabel} was denied.`);
           } else if (payload.to_state === 'revoked') {
-            setAnnouncement(`Access for ${dsLabel} was revoked.`);
+            queueAnnounce(`Access for ${dsLabel} was revoked.`);
           } else if (payload.to_state === 'expired') {
-            setAnnouncement(`Access for ${dsLabel} has expired.`);
+            queueAnnounce(`Access for ${dsLabel} has expired.`);
           }
         } catch {
           // ignore malformed event

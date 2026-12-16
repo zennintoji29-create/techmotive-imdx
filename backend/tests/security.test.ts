@@ -14,6 +14,9 @@ let c2Token = '';
 let aliceToken = '';
 let bobToken = '';
 let audToken = '';
+let dsRoll = '';
+let dsXss = '';
+let dsRace = '';
 
 async function login(username: string): Promise<string> {
   const res = await app.inject({
@@ -36,6 +39,12 @@ describe('Phase 3 Security & Concurrency', () => {
     aliceToken = await login('alice');
     bobToken = await login('bob');
     audToken = await login('auditor');
+    const { rows } = await pool.query(
+      `SELECT id FROM datasets WHERE owner_team @> ARRAY['alice']::text[] ORDER BY id LIMIT 15`
+    );
+    dsRoll = rows[10].id;
+    dsXss = rows[11].id;
+    dsRace = rows[12].id;
   });
 
   after(async () => {
@@ -69,7 +78,7 @@ describe('Phase 3 Security & Concurrency', () => {
       url: '/requests',
       headers: { authorization: `Bearer ${c1Token}` },
       payload: {
-        dataset_id: 'n0011',
+        dataset_id: dsRoll,
         purpose: 'Security atomicity rollback verification test',
         days: 10,
       },
@@ -85,8 +94,8 @@ describe('Phase 3 Security & Concurrency', () => {
           );
           await client.query(
             `INSERT INTO audit_events (request_id, dataset_id, actor_name, actor_role, from_state, to_state, requested_days)
-             VALUES ($1, 'n0011', 'Alice Chen', 'owner', 'pending', 'approved', 10)`,
-            [reqId]
+             VALUES ($1, $2, 'Alice Chen', 'owner', 'pending', 'approved', 10)`,
+            [reqId, dsRoll]
           );
           throw new Error('Injected post-audit failure');
         }),
@@ -104,6 +113,13 @@ describe('Phase 3 Security & Concurrency', () => {
     );
     assert.equal(audRows.length, 1);
     assert.equal(audRows[0].to_state, 'pending');
+    // Clean up pending row
+    await app.inject({
+      method: 'POST',
+      url: `/requests/${reqId}/transition`,
+      headers: { authorization: `Bearer ${aliceToken}` },
+      payload: { action: 'deny', reason: 'Cleanup' },
+    });
   });
 
   it('enforces single-use SSE tickets and rejects raw JWT query param', async () => {
@@ -159,12 +175,18 @@ describe('Phase 3 Security & Concurrency', () => {
       url: '/requests',
       headers: { authorization: `Bearer ${c1Token}` },
       payload: {
-        dataset_id: 'n0011',
+        dataset_id: dsXss,
         purpose: '<script>alert(1)</script> legitimate analytics purpose',
         days: 5,
       },
     });
     assert.equal(xssRes.statusCode, 201);
+    await app.inject({
+      method: 'POST',
+      url: `/requests/${xssRes.json().request.id}/transition`,
+      headers: { authorization: `Bearer ${aliceToken}` },
+      payload: { action: 'deny', reason: 'Cleanup' },
+    });
   });
 
   it('passes 50x concurrent two-owner race and expiry-vs-revoke race', async () => {
@@ -174,7 +196,7 @@ describe('Phase 3 Security & Concurrency', () => {
         url: '/requests',
         headers: { authorization: `Bearer ${c1Token}` },
         payload: {
-          dataset_id: 'n0011',
+          dataset_id: dsRace,
           purpose: `50x race iteration ${i} concurrency stress test`,
           days: 10,
         },
@@ -206,7 +228,7 @@ describe('Phase 3 Security & Concurrency', () => {
         url: '/requests',
         headers: { authorization: `Bearer ${c2Token}` },
         payload: {
-          dataset_id: 'n0011',
+          dataset_id: dsRace,
           purpose: 'Expiry vs revoke simultaneous race test >= 20 chars',
           days: 1,
         },

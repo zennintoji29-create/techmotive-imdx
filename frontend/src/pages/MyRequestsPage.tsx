@@ -23,13 +23,14 @@ function formatCountdown(expiresAt: string, nowMs: number, daySeconds: number): 
 }
 
 export function MyRequestsPage() {
-  const { daySeconds } = useAuth();
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const { daySeconds, serverOffsetMs } = useAuth();
+  const [nowMs, setNowMs] = useState(() => Date.now() + serverOffsetMs);
 
   useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    setNowMs(Date.now() + serverOffsetMs);
+    const t = setInterval(() => setNowMs(Date.now() + serverOffsetMs), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [serverOffsetMs]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['requests', 'my'],

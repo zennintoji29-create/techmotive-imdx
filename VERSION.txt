@@ -56,3 +56,24 @@ PHASE 3 (v0.3) - Security hardening and audit-log verification
   - Backend tests: 14/14 PASS (api.test.ts + security.test.ts)
   - Playwright E2E: 4/4 PASS (31.9s)
 - Still open: Proceed to Phase 4 edge cases.
+
+--------------------------------------------------------------------------------
+PHASE 4 (v0.4) - Edge cases, boundaries, concurrency & catch-up
+- What was added/fixed:
+  - Duplicate pending guard: POST /requests blocks >1 pending request for the same (requester_id, dataset_id) with 409 DUPLICATE_PENDING.
+  - Bulk ID deduplication: POST /requests/bulk deduplicates duplicate IDs in a single batch so an ID never conflicts with itself.
+  - Startup expiry catch-up & clock-skew resilience: server.ts runs expireOverdueRequests() on boot; GET /config returns server_time so AuthContext computes serverOffsetMs for MyRequestsPage countdowns.
+  - Screen-reader announcement throttling: SseContext batches rapid SSE events within 400ms into a single aria-live summary.
+  - Added backend/tests/edge-cases.test.ts (5 suites: boundary values, duplicate pending/bulk dedup, all illegal state transitions, special chars/inverted dates/beyond-last page, overlapping two-owner bulk race).
+- ADDITIONAL CASES FOUND:
+  - Parallel test files in node:test collided on (consumer1, n0011) due to DUPLICATE_PENDING; fixed via --test-concurrency=1 and per-test dataset isolation/cleanup.
+- Files changed:
+  - backend/src/routes/requests.ts, backend/src/app.ts, backend/src/server.ts, backend/package.json
+  - backend/tests/api.test.ts, backend/tests/security.test.ts, backend/tests/edge-cases.test.ts
+  - frontend/src/context/AuthContext.tsx, frontend/src/context/SseContext.tsx, frontend/src/pages/MyRequestsPage.tsx
+  - e2e/tests/sse-reconnect.spec.ts
+- Verification (real runs):
+  - Clean stack: docker compose down -v && docker compose up --build -d -> /health 200 ok
+  - Backend tests: 19/19 PASS twice in a row (api.test.ts + security.test.ts + edge-cases.test.ts)
+  - Playwright E2E: 4/4 PASS (32.1s)
+- Still open: Proceed to Phase 5 gap review and clean-clone verification.

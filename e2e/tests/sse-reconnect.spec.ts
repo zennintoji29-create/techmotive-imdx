@@ -10,10 +10,10 @@ test('SSE 30s offline disconnect, Last-Event-ID replay & resync', async ({
   const runTag = `sse-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
   try {
-    // 1. Login as consumer1 in browser
+    // 1. Login as consumer2 in browser (distinct user from conflict.spec.ts)
     const c1Page = await c1Context.newPage();
     await c1Page.goto('/login');
-    await c1Page.fill('#login-username', 'consumer1');
+    await c1Page.fill('#login-username', 'consumer2');
     await c1Page.fill('#login-password', 'password123');
     await c1Page.click('button[type="submit"]');
     await c1Page.waitForURL((url) => !url.pathname.endsWith('/login'));
