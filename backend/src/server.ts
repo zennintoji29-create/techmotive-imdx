@@ -1,14 +1,27 @@
 import { buildApp } from './app';
 import { config } from './config';
+import { pool } from './db/pool';
 import { runMigrations } from './db/migrate';
 import { runSeed } from './db/seed';
 import { startPgListener, stopPgListener } from './services/events';
 import { startExpiryWorker, stopExpiryWorker } from './services/expiry';
 
+async function assertNonSuperuserAppPool() {
+  const { rows } = await pool.query(
+    `SELECT current_user AS usr, usesuper FROM pg_user WHERE usename = current_user`
+  );
+  if (config.nodeEnv === 'production' && rows[0]?.usesuper) {
+    throw new Error(
+      `FATAL: App pool connected as superuser (${rows[0].usr}) in production. Must connect as ${config.appDbUser}.`
+    );
+  }
+}
+
 async function start() {
   // Idempotent migrate + seed on startup (safe for clean clones & PaaS deploys)
   await runMigrations();
   await runSeed();
+  await assertNonSuperuserAppPool();
 
   const app = await buildApp();
   await startPgListener();

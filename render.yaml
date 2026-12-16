@@ -7,11 +7,10 @@ databases:
 services:
   - type: web
     name: imdx-api
-    runtime: node
-    rootDir: backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
     plan: free
-    buildCommand: npm ci && npm run build && cp src/db/schema.sql dist/db/schema.sql
-    startCommand: node dist/server.js
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -22,6 +21,10 @@ services:
         fromDatabase:
           name: imdx-db
           property: connectionString
+      - key: APP_DB_USER
+        value: imdx_app
+      - key: APP_DB_PASSWORD
+        generateValue: true
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
@@ -30,5 +33,3 @@ services:
         value: "86400"
       - key: ALLOWED_ORIGINS
         value: https://your-frontend.vercel.app
-      - key: GRAPH_JSON_PATH
-        value: ../Track2_Fullstack_Frontend/graph.json

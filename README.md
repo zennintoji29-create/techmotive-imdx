@@ -8,15 +8,13 @@ End-to-end internal data access governance console with role-based access contro
    ```bash
    cp .env.example .env
    ```
-2. Build, start PostgreSQL + API + Web, run migrations, and seed `graph.json` (300 datasets, 573 edges, 5 fake users):
+2. Build, start PostgreSQL + API + Web (API runs idempotent `migrate` + `seed` on startup):
    ```bash
    make run
    ```
-   Or manually without `make`:
+   Plain Docker Compose fallback (if `make` is not installed):
    ```bash
-   docker compose up --build -d
-   docker compose exec -T api node dist/db/migrate.js
-   docker compose exec -T api node dist/db/seed.js
+   docker compose up --build
    ```
 
 ## URLs
@@ -42,8 +40,8 @@ All seeded accounts use password: `password123`
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `PORT` | `3001` | Fastify API port |
-| `DATABASE_ADMIN_URL` | `postgresql://imdx_admin:...` | Admin connection for migrations & triggers |
-| `DATABASE_URL` | `postgresql://imdx_app:...` | Restricted app role (no UPDATE/DELETE on `audit_events`) |
+| `DATABASE_URL` | `postgresql://imdx_admin:...` | Admin connection used for migrations, triggers & seed |
+| `APP_DATABASE_URL` | *(derived from `DATABASE_URL`)* | Restricted `imdx_app` role URL (no UPDATE/DELETE/TRUNCATE on `audit_events`) |
 | `JWT_SECRET` | `dev-only-...` | HS256 signing secret |
 | `JWT_EXPIRES_IN` | `15m` | Short-lived JWT expiry |
 | `DAY_SECONDS` | `86400` | Seconds per logical day (set to `5` for fast expiry testing) |
@@ -64,7 +62,7 @@ cd e2e && npx playwright install chromium && npm test
 ## Deployment Notes
 
 - **Frontend (`frontend/vercel.json`)**: Static Vite SPA. Deploy `frontend/` to **Vercel** (uses `frontend/vercel.json` SPA rewrites) with `VITE_API_URL` pointing to the hosted API URL.
-- **Backend + PostgreSQL (`render.yaml`)**: Deploy via **Render** Blueprint (`render.yaml`) which provisions PostgreSQL 16 + Node web service (`rootDir: backend`, `node dist/server.js`). On startup, `server.ts` runs idempotent `runMigrations()` + `runSeed()` automatically, reads `PORT` and `DATABASE_URL`, and fails fast if `NODE_ENV=production` without a strong `JWT_SECRET` or with wildcard `ALLOWED_ORIGINS`.
+- **Backend + PostgreSQL (`render.yaml`)**: Deploy via **Render** Blueprint (`render.yaml`, Docker runtime with repo-root context so `Track2_Fullstack_Frontend/graph.json` is baked into `/app/data/graph.json`). On startup, `server.ts` runs idempotent `runMigrations()` + `runSeed()` using `DATABASE_URL`, connects the app pool as restricted `imdx_app` (derived via `APP_DB_USER`/`APP_DB_PASSWORD` or `APP_DATABASE_URL`), and fails fast if `NODE_ENV=production` connects as a superuser, lacks a strong `JWT_SECRET`, or sets wildcard `ALLOWED_ORIGINS`.
 
 ## Requirements Table
 
@@ -82,11 +80,13 @@ cd e2e && npx playwright install chromium && npm test
 | Impact `GET /datasets/:id/impact` (single recursive CTE) | Passed | `backend/tests/api.test.ts` (test 7: `<= 3` SQL queries) |
 | Frontend routes, mobile-first 360px, a11y, Cytoscape 300/1000 | Passed | `tsc && vite build`; `e2e/tests/lineage-perf.spec.ts` (300 nodes: 56.1–60.1 fps / 3.7–5.3 ms; 1000 nodes: 40.2–42.1 fps / 8.7–10.3 ms) |
 | Playwright E2E (`conflict.spec.ts`, `lineage-perf.spec.ts`, `sse-reconnect.spec.ts`) | Passed | 3/3 passed on 2 consecutive runs against Docker Compose (`:5173` & `:3001`) |
-| Lighthouse mobile (authenticated `/datasets`) | Passed | Logged in as `consumer1` via CDP (`http://localhost:5173/datasets`): Perf 99, A11y 100, Best Practices 100, SEO 82 |
+| Lighthouse mobile (authenticated `/datasets`) | Passed | Logged in as `consumer1` via CDP (`http://localhost:5173/datasets`): Perf 100, A11y 100, Best Practices 100, SEO 91 |
 
 ## Stand-ins & Assumptions
 
 | Item | Detail |
 | :--- | :--- |
+| Render free-tier sleep & cold-start | On Render's `free` plan, the API service spins down after inactivity; the first request after sleep incurs a cold-start delay while the container wakes and runs idempotent `runMigrations()` + `runSeed()`. |
+| Expiry worker caveat on free tier | Because the background `setInterval` expiry worker pauses while a free-tier container is asleep, overdue approvals are also checked lazily on every `GET /requests` and `GET /audit` read via `expireOverdueRequests()`. |
 | Single-instance SSE bus | `events.ts` uses `LISTEN/NOTIFY` + in-process `EventEmitter`; works out of the box for single-node and multi-node Postgres setups. |
-| `graph.json` path | Located at `Track2_Fullstack_Frontend/graph.json`; mounted read-only into the `api` container via `docker-compose.yml` and referenced via `GRAPH_JSON_PATH` in `render.yaml`. |
+| `graph.json` baking | `backend/Dockerfile` copies `Track2_Fullstack_Frontend/graph.json` to `/app/data/graph.json` at image build time (no runtime volume mount needed). |

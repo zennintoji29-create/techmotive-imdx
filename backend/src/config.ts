@@ -33,23 +33,39 @@ if (nodeEnv === 'production' && allowedOrigins.includes('*')) {
   );
 }
 
+const appDbUser = process.env.APP_DB_USER || 'imdx_app';
+const appDbPassword = process.env.APP_DB_PASSWORD || 'imdx_app_pass';
+
+// Admin URL: DATABASE_ADMIN_URL (local/legacy) or DATABASE_URL (Render / Docker Compose)
+const databaseAdminUrl =
+  process.env.DATABASE_ADMIN_URL ||
+  process.env.DATABASE_URL ||
+  'postgresql://imdx_admin:imdx_admin_pass@localhost:5432/imdx';
+
+function deriveAppDatabaseUrl(adminUrl: string, user: string, pass: string): string {
+  const parsed = new URL(adminUrl);
+  parsed.username = user;
+  parsed.password = pass;
+  return parsed.toString();
+}
+
+// App URL: explicit APP_DATABASE_URL, or derived from DATABASE_URL using APP_DB_USER/APP_DB_PASSWORD
+const databaseUrl =
+  process.env.APP_DATABASE_URL ||
+  deriveAppDatabaseUrl(databaseAdminUrl, appDbUser, appDbPassword);
+
 export const config = {
   nodeEnv,
   port: Number(process.env.PORT || 3001),
-  databaseUrl:
-    process.env.DATABASE_URL ||
-    'postgresql://imdx_app:imdx_app_pass@localhost:5432/imdx',
-  databaseAdminUrl:
-    process.env.DATABASE_ADMIN_URL ||
-    process.env.DATABASE_URL ||
-    'postgresql://imdx_admin:imdx_admin_pass@localhost:5432/imdx',
+  databaseUrl,
+  databaseAdminUrl,
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
   daySeconds: Number(process.env.DAY_SECONDS || 86400),
   expiryPollMs: Number(process.env.EXPIRY_POLL_MS || 2000),
   allowedOrigins,
-  appDbUser: process.env.APP_DB_USER || 'imdx_app',
-  appDbPassword: process.env.APP_DB_PASSWORD || 'imdx_app_pass',
+  appDbUser,
+  appDbPassword,
   graphJsonPath:
     process.env.GRAPH_JSON_PATH ||
     path.resolve(process.cwd(), '../Track2_Fullstack_Frontend/graph.json'),

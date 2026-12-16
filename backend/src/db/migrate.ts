@@ -19,9 +19,9 @@ export async function runMigrations() {
       DO $$
       BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${appUser}') THEN
-          CREATE ROLE ${appUser} LOGIN PASSWORD '${appPass}';
+          CREATE ROLE ${appUser} NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN PASSWORD '${appPass}';
         ELSE
-          ALTER ROLE ${appUser} WITH LOGIN PASSWORD '${appPass}';
+          ALTER ROLE ${appUser} WITH NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN PASSWORD '${appPass}';
         END IF;
       END
       $$;
