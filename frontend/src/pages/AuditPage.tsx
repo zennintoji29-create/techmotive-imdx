@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
 import { API_URL, apiFetch, getToken } from '../api/client';
-import { AuditEvent } from '../api/types';
+import { AuditEvent, RequestStatus } from '../api/types';
+import { StatusBadge } from '../components/Badge';
+import { PageHeader } from '../components/PageHeader';
 
 const PAGE_SIZE = 25;
 
@@ -14,6 +17,7 @@ export function AuditPage() {
   const [from, setFrom] = useState(searchParams.get('from') || '');
   const [to, setTo] = useState(searchParams.get('to') || '');
   const [page, setPage] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const buildQueryString = (includePaging: boolean) => {
     const params = new URLSearchParams();
@@ -49,40 +53,49 @@ export function AuditPage() {
   };
 
   const handleExportCsv = async () => {
-    const token = getToken();
-    const res = await fetch(`${API_URL}/audit/export?${buildQueryString(false)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'imdx-audit-log.csv';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    try {
+      const token = getToken();
+      const res = await fetch(`${API_URL}/audit/export?${buildQueryString(false)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'imdx-audit-log.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const totalPages = data ? Math.ceil(data.total / PAGE_SIZE) : 0;
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Immutable Audit Timeline</h1>
-          <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            Append-only log of all access request submissions, approvals, denials, revocations, and system expiries.
-          </p>
-        </div>
-        <button type="button" className="btn btn-primary" onClick={handleExportCsv}>
-          Export CSV
-        </button>
-      </div>
+      <PageHeader
+        title="Immutable Audit Timeline"
+        subtitle="Append-only log of all access request submissions, approvals, denials, revocations, and system expiries."
+        actions={
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={exporting}
+            onClick={handleExportCsv}
+          >
+            <Download size={15} aria-hidden />
+            <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
+          </button>
+        }
+      />
 
       <div
-        className="card"
+        className="panel"
         style={{
           marginBottom: '1rem',
           display: 'grid',
@@ -92,7 +105,7 @@ export function AuditPage() {
         }}
       >
         <div>
-          <label htmlFor="audit-actor" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem' }}>
+          <label htmlFor="audit-actor" style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem' }}>
             Actor
           </label>
           <input
@@ -105,7 +118,7 @@ export function AuditPage() {
         </div>
 
         <div>
-          <label htmlFor="audit-state" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem' }}>
+          <label htmlFor="audit-state" style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem' }}>
             State
           </label>
           <select
@@ -127,7 +140,7 @@ export function AuditPage() {
         </div>
 
         <div>
-          <label htmlFor="audit-dataset" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem' }}>
+          <label htmlFor="audit-dataset" style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem' }}>
             Dataset ID
           </label>
           <input
@@ -135,13 +148,13 @@ export function AuditPage() {
             className="input"
             value={datasetId}
             onChange={(e) => setDatasetId(e.target.value)}
-            placeholder="e.g. n0001"
+            placeholder="e.g. n0011"
           />
         </div>
 
         <div>
-          <label htmlFor="audit-from" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem' }}>
-            From (ISO/date)
+          <label htmlFor="audit-from" style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem' }}>
+            From
           </label>
           <input
             id="audit-from"
@@ -153,8 +166,8 @@ export function AuditPage() {
         </div>
 
         <div>
-          <label htmlFor="audit-to" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem' }}>
-            To (ISO/date)
+          <label htmlFor="audit-to" style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem' }}>
+            To
           </label>
           <input
             id="audit-to"
@@ -193,46 +206,47 @@ export function AuditPage() {
       )}
 
       {!isLoading && !isError && data && data.items.length > 0 && (
-        <div className="card" style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+        <div className="table-wrap">
+          <table className="data-table">
             <thead>
-              <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left' }}>
-                <th style={{ padding: '0.5rem' }}>ID</th>
-                <th style={{ padding: '0.5rem' }}>Timestamp</th>
-                <th style={{ padding: '0.5rem' }}>Dataset</th>
-                <th style={{ padding: '0.5rem' }}>Actor</th>
-                <th style={{ padding: '0.5rem' }}>Transition</th>
-                <th style={{ padding: '0.5rem' }}>Days</th>
-                <th style={{ padding: '0.5rem' }}>Reason</th>
+              <tr>
+                <th>ID</th>
+                <th>Timestamp</th>
+                <th>Dataset</th>
+                <th>Actor</th>
+                <th>Transition</th>
+                <th>Days</th>
+                <th>Reason</th>
               </tr>
             </thead>
             <tbody>
               {data.items.map((ev) => (
-                <tr key={ev.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '0.5rem' }}>#{ev.id}</td>
-                  <td style={{ padding: '0.5rem', whiteSpace: 'nowrap' }}>
+                <tr key={ev.id}>
+                  <td className="tabular-nums mono">#{ev.id}</td>
+                  <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>
                     {new Date(ev.at).toLocaleString()}
                   </td>
-                  <td style={{ padding: '0.5rem' }}>
-                    {ev.dataset_name || ev.dataset_id}
+                  <td>{ev.dataset_name || ev.dataset_id}</td>
+                  <td>
+                    {ev.actor_name}{' '}
+                    <span style={{ color: 'var(--color-muted-fg)' }}>({ev.actor_role})</span>
                   </td>
-                  <td style={{ padding: '0.5rem' }}>
-                    {ev.actor_name} <span style={{ color: 'var(--text-muted)' }}>({ev.actor_role})</span>
+                  <td>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <span>{ev.from_state || 'new'} →</span>
+                      <StatusBadge status={ev.to_state as RequestStatus} />
+                    </span>
                   </td>
-                  <td style={{ padding: '0.5rem' }}>
-                    <span>{ev.from_state || 'new'} → </span>
-                    <span className={`badge badge-${ev.to_state}`}>{ev.to_state}</span>
-                  </td>
-                  <td style={{ padding: '0.5rem' }}>
+                  <td className="tabular-nums">
                     {ev.granted_days ?? ev.requested_days}d
                   </td>
-                  <td style={{ padding: '0.5rem' }}>{ev.reason || '—'}</td>
+                  <td>{ev.reason || '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1rem' }}>
             <button
               type="button"
               className="btn"
@@ -241,7 +255,7 @@ export function AuditPage() {
             >
               Previous
             </button>
-            <span style={{ color: 'var(--text-muted)' }}>
+            <span className="tabular-nums" style={{ color: 'var(--color-muted-fg)', fontSize: '0.86rem' }}>
               Page {page + 1} of {Math.max(1, totalPages)} ({data.total} events)
             </span>
             <button

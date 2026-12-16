@@ -91,9 +91,18 @@ cd e2e && npx playwright install chromium && npm test
 | Append-only `audit_events` (triggers + role grants + CSV) | Passed | `backend/tests/api.test.ts` (test 6: `imdx_app` non-superuser + `UPDATE`/`DELETE`/`TRUNCATE` rejected by both role and triggers) |
 | SSE `/events` (`Last-Event-ID`, `resync`, 15s heartbeat) | Passed | `e2e/tests/conflict.spec.ts` + `e2e/tests/sse-reconnect.spec.ts` (30s offline + replay + resync) |
 | Impact `GET /datasets/:id/impact` (single recursive CTE) | Passed | `backend/tests/api.test.ts` (test 7: `<= 3` SQL queries) |
-| Frontend routes, mobile-first 360px, a11y, Cytoscape 300/1000 | Passed | `tsc && vite build`; `e2e/tests/lineage-perf.spec.ts` (300 nodes: 54.9 fps / 7 ms; 1000 nodes: 47.3 fps / 15.8 ms) |
-| Playwright E2E (`conflict.spec.ts`, `lineage-perf.spec.ts`, `sse-reconnect.spec.ts`) | Passed | 3/3 passed on 2 consecutive runs against Docker Compose (`:5173` & `:3001`) |
+| Frontend routes, mobile-first 360px, a11y, Cytoscape 300/1000 | Passed | `tsc && vite build`; `axe-core` 0 violations across 7 views; `e2e/tests/lineage-perf.spec.ts` (300 nodes: 51.0 fps / 7.8 ms; 1000 nodes: 54.3 fps / 7.0 ms) |
+| Playwright E2E (`conflict.spec.ts`, `lineage-perf.spec.ts`, `sse-reconnect.spec.ts`, `phase2-flows.spec.ts`) | Passed | 4/4 passed against clean Docker Compose (`:5173` & `:3001`) |
+| Backend integration + security + edge-case suites (`api.test.ts`, `security.test.ts`, `edge-cases.test.ts`) | Passed | 19/19 passed against clean Docker Compose |
 | Lighthouse mobile (authenticated `/datasets`) | Passed | Logged in as `consumer1` via CDP (`http://localhost:5173/datasets`): Perf 100, A11y 100, Best Practices 100, SEO 91 |
+
+## UI Screenshots (`docs/ui/`)
+
+- Datasets catalog (Desktop 1440px): [after-datasets-1440.png](docs/ui/after-datasets-1440.png)
+- Datasets catalog (Mobile 360px): [after-datasets-360.png](docs/ui/after-datasets-360.png)
+- Owner Inbox (Desktop 1440px): [after-inbox-1440.png](docs/ui/after-inbox-1440.png)
+- Auditor Timeline (Desktop 1440px): [after-audit-1440.png](docs/ui/after-audit-1440.png)
+- Pre-Delivery Checklist: [CHECKLIST.md](docs/ui/CHECKLIST.md)
 
 ## Stand-ins & Assumptions
 

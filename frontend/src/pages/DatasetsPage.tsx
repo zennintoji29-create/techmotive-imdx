@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { CheckCircle2, GitFork, Search, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { Dataset, Sensitivity } from '../api/types';
+import { SensitivityBadge } from '../components/Badge';
+import { PageHeader } from '../components/PageHeader';
 
 const PAGE_SIZE = 18;
 
@@ -41,17 +44,13 @@ export function DatasetsPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: '0 0 0.25rem', fontSize: '1.5rem' }}>
-          Dataset Catalog
-        </h1>
-        <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-          Browse 300 datasets across 6 pipeline layers. Select a dataset to inspect details or request access.
-        </p>
-      </div>
+      <PageHeader
+        title="Dataset Catalog"
+        subtitle="Browse 300 datasets across 6 pipeline layers. Select a dataset to inspect lineage or request access."
+      />
 
       <div
-        className="card"
+        className="panel"
         style={{
           marginBottom: '1rem',
           display: 'flex',
@@ -60,27 +59,42 @@ export function DatasetsPage() {
           alignItems: 'end',
         }}
       >
-        <div style={{ flex: '1 1 220px' }}>
+        <div style={{ flex: '1 1 240px' }}>
           <label
             htmlFor="dataset-search"
-            style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem' }}
+            style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem', marginBottom: '0.25rem' }}
           >
             Search datasets
           </label>
-          <input
-            id="dataset-search"
-            type="search"
-            className="input"
-            placeholder="Name or description..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
+          <div style={{ position: 'relative' }}>
+            <Search
+              size={15}
+              aria-hidden
+              style={{
+                position: 'absolute',
+                left: 11,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--color-muted-fg)',
+                pointerEvents: 'none',
+              }}
+            />
+            <input
+              id="dataset-search"
+              type="search"
+              className="input"
+              style={{ paddingLeft: '2.1rem' }}
+              placeholder="Name or description..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
+          </div>
         </div>
 
         <div style={{ flex: '0 1 190px', minWidth: '160px' }}>
           <label
             htmlFor="sensitivity-filter"
-            style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem' }}
+            style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem', marginBottom: '0.25rem' }}
           >
             Sensitivity
           </label>
@@ -101,7 +115,23 @@ export function DatasetsPage() {
           </select>
         </div>
 
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minHeight: 44, cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem' }}>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+            minHeight: 44,
+            cursor: 'pointer',
+            fontWeight: 600,
+            fontSize: '0.875rem',
+            padding: '0 0.5rem',
+            borderRadius: 'var(--radius-md)',
+            border: approvableOnly
+              ? '1px solid var(--color-accent)'
+              : '1px solid var(--color-border-strong)',
+            background: approvableOnly ? 'var(--color-info-bg)' : 'var(--color-card)',
+          }}
+        >
           <input
             type="checkbox"
             checked={approvableOnly}
@@ -150,6 +180,7 @@ export function DatasetsPage() {
               setSearchInput('');
               setDebouncedQ('');
               setSensitivity('');
+              setApprovableOnly(false);
               setPage(0);
             }}
           >
@@ -160,55 +191,140 @@ export function DatasetsPage() {
 
       {!isLoading && !isError && data && data.items.length > 0 && (
         <>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
+          <p style={{ fontSize: '0.84rem', color: 'var(--color-muted-fg)', marginTop: 0 }} className="tabular-nums">
             Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, data.total)} of{' '}
             {data.total} datasets
           </p>
 
-          <div className="grid-cards">
-            {data.items.map((ds) => (
-              <article key={ds.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                  <h2 style={{ margin: 0, fontSize: '1.05rem', wordBreak: 'break-word' }}>
-                    <Link to={`/datasets/${ds.id}`} style={{ textDecoration: 'none' }}>
-                      {ds.name}
-                    </Link>
-                  </h2>
-                  <span className={`badge badge-${ds.sensitivity}`}>
-                    {ds.sensitivity}
-                  </span>
-                </div>
+          {/* Desktop DataTable */}
+          <div className="desktop-only table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Dataset</th>
+                  <th>Layer</th>
+                  <th>Sensitivity</th>
+                  <th>Owner Team</th>
+                  <th>Approver</th>
+                  <th style={{ textAlign: 'right' }}>Rows</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((ds) => {
+                  const approvable = ds.owner_team.some(
+                    (m) => m === 'alice' || m === 'bob'
+                  );
+                  return (
+                    <tr key={ds.id}>
+                      <td>
+                        <Link
+                          to={`/datasets/${ds.id}`}
+                          style={{ fontWeight: 600, textDecoration: 'none' }}
+                        >
+                          {ds.name}
+                        </Link>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--color-muted-fg)' }}>
+                          {ds.description}
+                        </div>
+                      </td>
+                      <td style={{ textTransform: 'capitalize' }}>{ds.layer}</td>
+                      <td>
+                        <SensitivityBadge sensitivity={ds.sensitivity} />
+                      </td>
+                      <td className="mono" style={{ fontSize: '0.8rem' }}>
+                        {ds.owner_team.join(', ')}
+                      </td>
+                      <td>
+                        {approvable ? (
+                          <span className="badge badge-approved" style={{ fontSize: '0.68rem' }}>
+                            <CheckCircle2 size={11} aria-hidden />
+                            <span>Approvers available</span>
+                          </span>
+                        ) : (
+                          <span className="badge badge-expired" style={{ fontSize: '0.68rem' }}>
+                            <AlertCircle size={11} aria-hidden />
+                            <span>Demo: no owner login</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="tabular-nums" style={{ textAlign: 'right' }}>
+                        {ds.row_count_approx.toLocaleString()}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                          <Link to={`/datasets/${ds.id}`} className="btn btn-primary btn-sm">
+                            Request
+                          </Link>
+                          <Link
+                            to={`/lineage?focus=${ds.id}`}
+                            className="btn btn-sm"
+                            aria-label={`View lineage for ${ds.name}`}
+                          >
+                            <GitFork size={14} aria-hidden />
+                            <span>Lineage</span>
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-                  <span>
-                    Layer: <strong>{ds.layer}</strong> · Owners:{' '}
-                    <strong>{ds.owner_team.join(', ')}</strong>
-                  </span>
-                  {ds.owner_team.some((m) => m === 'alice' || m === 'bob') ? (
-                    <span className="badge badge-approved" style={{ fontSize: '0.68rem' }}>
-                      Approvers available
-                    </span>
-                  ) : (
-                    <span className="badge badge-expired" style={{ fontSize: '0.68rem' }}>
-                      Demo: no owner login
-                    </span>
-                  )}
-                </div>
+          {/* Mobile Stacked Cards */}
+          <div className="mobile-only">
+            <div className="grid-cards">
+              {data.items.map((ds) => {
+                const approvable = ds.owner_team.some(
+                  (m) => m === 'alice' || m === 'bob'
+                );
+                return (
+                  <article
+                    key={ds.id}
+                    className="card"
+                    style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                      <h2 style={{ margin: 0, fontSize: '1.02rem', wordBreak: 'break-word' }}>
+                        <Link to={`/datasets/${ds.id}`} style={{ textDecoration: 'none' }}>
+                          {ds.name}
+                        </Link>
+                      </h2>
+                      <SensitivityBadge sensitivity={ds.sensitivity} />
+                    </div>
 
-                <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text)' }}>
-                  {ds.description}
-                </p>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--color-muted-fg)', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                      <span>
+                        Layer: <strong>{ds.layer}</strong> · Owners:{' '}
+                        <strong>{ds.owner_team.join(', ')}</strong>
+                      </span>
+                      {approvable ? (
+                        <span className="badge badge-approved" style={{ fontSize: '0.68rem' }}>
+                          Approvers available
+                        </span>
+                      ) : (
+                        <span className="badge badge-expired" style={{ fontSize: '0.68rem' }}>
+                          Demo: no owner login
+                        </span>
+                      )}
+                    </div>
 
-                <div style={{ marginTop: 'auto', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.25rem' }}>
-                  <Link to={`/datasets/${ds.id}`} className="btn btn-primary" style={{ flex: 1 }}>
-                    View / Request
-                  </Link>
-                  <Link to={`/lineage?focus=${ds.id}`} className="btn">
-                    Lineage
-                  </Link>
-                </div>
-              </article>
-            ))}
+                    <p style={{ margin: 0, fontSize: '0.88rem' }}>{ds.description}</p>
+
+                    <div style={{ marginTop: 'auto', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.25rem' }}>
+                      <Link to={`/datasets/${ds.id}`} className="btn btn-primary" style={{ flex: 1 }}>
+                        View / Request
+                      </Link>
+                      <Link to={`/lineage?focus=${ds.id}`} className="btn">
+                        Lineage
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
 
           <div
@@ -228,7 +344,7 @@ export function DatasetsPage() {
             >
               Previous
             </button>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+            <span className="tabular-nums" style={{ fontSize: '0.88rem', color: 'var(--color-muted-fg)' }}>
               Page {page + 1} of {Math.max(1, totalPages)}
             </span>
             <button

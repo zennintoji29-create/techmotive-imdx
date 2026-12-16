@@ -2,8 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import cytoscape, { Core } from 'cytoscape';
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { GraphEdge, GraphNode, ImpactResponse, Layer } from '../api/types';
+import { SensitivityBadge } from '../components/Badge';
+import { PageHeader } from '../components/PageHeader';
 
 const LAYERS: Layer[] = ['source', 'raw', 'clean', 'joined', 'mart', 'export'];
 const COL_SPACING = 220;
@@ -432,48 +435,70 @@ export function LineagePage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Dataset Lineage &amp; Impact</h1>
-          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            {computed
-              ? `${computed.nodeCount} nodes · ${computed.edgeCount} edges (barycenter-ordered across 6 layers)`
-              : 'Loading graph...'}
-            {lastHighlightMs !== null && ` · Last highlight: ${lastHighlightMs}ms`}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minHeight: 44, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={duplicateTo1000}
-              onChange={(e) => setDuplicateTo1000(e.target.checked)}
-              style={{ width: 18, height: 18 }}
-            />
-            <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>
-              Duplicate to 1000 nodes
-            </span>
-          </label>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              if (!cyRef.current) return;
-              cyRef.current.batch(() => {
-                cyRef.current!.elements().removeClass(
-                  'dimmed highlighted selected-node upstream downstream'
-                );
-              });
-              setSearchParams({});
-              cyRef.current.fit(undefined, 40);
-              updateLayerHeaders(cyRef.current);
-            }}
-          >
-            Reset View
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Dataset Lineage & Impact"
+        subtitle={
+          (computed
+            ? `${computed.nodeCount} nodes · ${computed.edgeCount} edges (barycenter-ordered across 6 layers)`
+            : 'Loading graph...') +
+          (lastHighlightMs !== null ? ` · Last highlight: ${lastHighlightMs}ms` : '')
+        }
+        actions={
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minHeight: 44, cursor: 'pointer', paddingRight: '0.35rem' }}>
+              <input
+                type="checkbox"
+                checked={duplicateTo1000}
+                onChange={(e) => setDuplicateTo1000(e.target.checked)}
+                style={{ width: 18, height: 18 }}
+              />
+              <span style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                Duplicate to 1000 nodes
+              </span>
+            </label>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-label="Zoom in"
+              onClick={() => {
+                if (!cyRef.current) return;
+                cyRef.current.zoom(cyRef.current.zoom() * 1.25);
+              }}
+            >
+              <ZoomIn size={15} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-label="Zoom out"
+              onClick={() => {
+                if (!cyRef.current) return;
+                cyRef.current.zoom(cyRef.current.zoom() * 0.8);
+              }}
+            >
+              <ZoomOut size={15} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                if (!cyRef.current) return;
+                cyRef.current.batch(() => {
+                  cyRef.current!.elements().removeClass(
+                    'dimmed highlighted selected-node upstream downstream'
+                  );
+                });
+                setSearchParams({});
+                cyRef.current.fit(undefined, 40);
+                updateLayerHeaders(cyRef.current);
+              }}
+            >
+              <Maximize2 size={14} aria-hidden />
+              <span>Reset View</span>
+            </button>
+          </div>
+        }
+      />
 
       {isError && (
         <div className="banner banner-danger" role="alert">

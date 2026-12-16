@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const DEMO_ACCOUNTS = [
@@ -48,16 +49,21 @@ export function LoginPage() {
   };
 
   return (
-    <div style={{ maxWidth: 460, margin: '2rem auto' }}>
+    <div style={{ maxWidth: 440, margin: '2rem auto' }}>
       <div className="card">
-        <h1 style={{ marginTop: 0, fontSize: '1.4rem' }}>IMDX Data Access Console</h1>
-        <p style={{ color: 'var(--text-muted)', marginTop: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+          <Shield size={22} aria-hidden style={{ color: 'var(--color-accent)' }} />
+          <h1 style={{ margin: 0, fontSize: '1.35rem', letterSpacing: '-0.015em' }}>
+            IMDX Data Access Console
+          </h1>
+        </div>
+        <p style={{ color: 'var(--color-muted-fg)', marginTop: 0, fontSize: '0.9rem' }}>
           Sign in with your role credentials to browse datasets, manage access requests, or inspect lineage.
         </p>
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: '0.85rem' }}>
-            <label htmlFor="login-username" style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem' }}>
+            <label htmlFor="login-username" style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem', fontSize: '0.86rem' }}>
               Username
             </label>
             <input
@@ -71,7 +77,7 @@ export function LoginPage() {
           </div>
 
           <div style={{ marginBottom: '0.85rem' }}>
-            <label htmlFor="login-password" style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem' }}>
+            <label htmlFor="login-password" style={{ display: 'block', fontWeight: 600, marginBottom: '0.25rem', fontSize: '0.86rem' }}>
               Password
             </label>
             <input
@@ -105,10 +111,10 @@ export function LoginPage() {
           </button>
         </form>
 
-        <hr style={{ margin: '1.25rem 0', border: 0, borderTop: '1px solid var(--border)' }} />
+        <hr style={{ margin: '1.25rem 0', border: 0, borderTop: '1px solid var(--color-border)' }} />
 
         <div>
-          <p style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)', margin: '0 0 0.5rem' }}>
+          <p style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-muted-fg)', margin: '0 0 0.5rem' }}>
             Quick sign-in (demo password: <code>password123</code>):
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>

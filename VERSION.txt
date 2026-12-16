@@ -87,3 +87,60 @@ PHASE 5 (v0.5) - Gap review & clean-clone verification (stable-before-ui)
 - Files changed: README.md, decisions.md, VERSION.txt
 - Tags created: v0.5, stable-before-ui
 - Still open: Proceed to Phase 6 ui-ux-pro-max UI/UX redesign.
+
+
+--------------------------------------------------------------------------------
+PHASE 6 (v0.6 -> v1.0) - ui-ux-pro-max UI/UX Redesign & Final Verification
+- Skill runs & design decisions:
+  - Ran `ui-ux-pro-max` `search.py --design-system --persist -p "IMDX Console" --variance 2 --motion 5 --density 7` generating `design-system/imdx-console/MASTER.md` plus 6 supporting domain/stack searches (style, color, typography, ux, chart, icons, react).
+  - Skill returned: Minimalism & Swiss Style light theme (`#0F172A` primary, `#0369A1` accent/CTA, `#F8FAFC` background, `#FFFFFF` card, `#E2E8F0` border, `#DC2626` destructive), `Fira Sans` + `Fira Code` typography, density 7/10.
+  - Overrides: Replaced generic marketing hero/bento patterns from MASTER.md with dense B2B SaaS DataTables on desktop, stacked <=360px cards on mobile, `document.startViewTransition` route transitions, and semantic sensitivity/status colors paired with `lucide-react` SVG icons + text labels (never relying on color alone).
+- What was changed:
+  - `frontend/index.html`: Fira Sans & Fira Code Google Fonts (`display=swap`), `viewport-fit=cover`.
+  - `frontend/src/index.css`: Design tokens from MASTER.md, density 7 spacing, View Transitions API rules, `prefers-reduced-motion` support, mobile bottom nav (`<= 4` items, `>= 44px` tap targets, safe-area padding).
+  - `frontend/src/components/Badge.tsx`, `PageHeader.tsx`, `Layout.tsx`: SVG-only `lucide-react` icons, role-aware nav, offline/reconnecting SSE banner, `aria-live="polite"` region.
+  - `frontend/src/pages/LoginPage.tsx`, `DatasetsPage.tsx`, `DatasetDetailPage.tsx`, `MyRequestsPage.tsx`, `InboxPage.tsx`, `LineagePage.tsx`, `AuditPage.tsx`: Complete B2B SaaS redesign preserving all routes, `data-testid`s, and `aria-live` regions; added day presets (7/14/30/90), sticky bulk action bar, ZoomIn/ZoomOut/Reset controls, CSV export progress/disabled state.
+  - `docs/ui/`: Captured `before-*` and `after-*` screenshots (1440px and 360px) and `docs/ui/CHECKLIST.md`.
+  - Updated `decisions.md` (Q3 + Q6) and `README.md` (UI screenshots + requirements table).
+- Verification (real runs after final edits):
+  - Clean stack: `docker compose down -v && docker compose up --build -d` -> `/health` 200 ok
+  - Backend tests (`cd backend && npm test`): 19/19 PASS (`api.test.ts`, `security.test.ts`, `edge-cases.test.ts`)
+  - Playwright E2E (`cd e2e && npx playwright test`): 4/4 PASS in 35.1s (`phase2-flows`, `conflict`, `lineage-perf`, `sse-reconnect`)
+  - `axe-core` WCAG 2.1 AA across all 7 views (`/login`, `/datasets`, `/datasets/:id`, `/my-requests`, `/inbox`, `/lineage`, `/audit`): 0 violations (0 serious/critical); `KB_FOCUS_RING_VISIBLE: true`.
+  - Authenticated Lighthouse mobile on `http://localhost:5173/datasets`: Performance 100, Accessibility 100, Best Practices 100, SEO 91.
+  - Cytoscape lineage perf (`e2e/tests/lineage-perf.spec.ts`): 300 nodes = 51.0 fps (`highlightMs = 7.8 ms`); 1000 nodes = 54.3 fps (`highlightMs = 7.0 ms`).
+
+================================================================================
+MORNING SUMMARY
+================================================================================
+- Version history:
+  - v0.1: Fixed 4 QA failures (E2 concurrent seed/expiry race, B2 Idempotency-Key + disable, G1 SseContext offline/watchdog, C7 bulk cap aria-live).
+  - v0.2: Full UI/API wiring (approvable filter, detail counts, queryClient clear on logout, clean seed + `make demo`, `phase2-flows.spec.ts`).
+  - v0.3: Security hardening (single-use 30s SSE tickets, query log redaction, HS256/iss/aud JWT, per-IP+username rate limit, DB role re-check, 2-query `/impact`, `security.test.ts` with 50x race + DDL/trigger proof).
+  - v0.4: Edge cases (`409 DUPLICATE_PENDING`, bulk ID dedup, startup expiry catch-up, server clock offset, 400ms aria-live throttling, `edge-cases.test.ts`).
+  - v0.5 (`stable-before-ui`): Gap review, README architecture & deploy notes, clean-clone verification.
+  - v0.6 / v1.0: `ui-ux-pro-max` B2B SaaS UI/UX redesign, `axe-core` 0 violations, Lighthouse mobile 100/100/100/91, final clean-clone verification.
+- Final Test & Measurement Counts:
+  - Backend integration + security + edge-cases: 19/19 PASS
+  - Playwright E2E: 4/4 PASS
+  - `axe-core` WCAG 2.1 AA (7 views): 0 violations
+  - Authenticated Lighthouse mobile (`/datasets`): Perf 100, A11y 100, Best Practices 100, SEO 91
+  - Lineage perf: 300 nodes = 51.0 fps (7.8 ms highlight), 1000 nodes = 54.3 fps (7.0 ms highlight)
+  - NOT RUN: Manual screen-reader walkthrough (VoiceOver/NVDA), physical phone test, Excel CSV import check (automated equivalents passed).
+- Known Limitations:
+  - Only 2 owner logins (`alice`, `bob`) are seeded per the brief, so datasets owned by the other 14 teams in `graph.json` have no seeded approver login (surfaced in UI via "Approver available" badge/filter and warning on request form).
+  - Render free-tier sleep pauses the `setInterval` expiry worker while asleep (mitigated by lazy `expireOverdueRequests()` on read).
+  - `npm audit` reported 1 high in `zod` and 1 high in `react-router-dom` requiring breaking major-version upgrades (not upgraded to avoid breaking changes).
+- Exact Commands to Run & Test:
+  - Start locally: `docker compose up --build -d` (or `make run` if `make` is installed)
+  - Demo data: `make demo` (or `SEED_DEMO=true` on seed)
+  - Backend tests: `cd backend && npm test`
+  - E2E tests: `cd e2e && npx playwright test`
+- Human Checklist Before Submission:
+  1. Test on a real phone (360px/390px) over local network or deployed URL.
+  2. Run a manual screen-reader pass (NVDA on Windows or VoiceOver on macOS) across `/datasets`, `/inbox`, `/audit`.
+  3. Export CSV from `/audit` and open in Microsoft Excel to verify `= + - @` formula-injection escaping.
+  4. Fill in the 3 entries in `AI_LOG.md`.
+  5. Review key files (`backend/src/routes/requests.ts`, `backend/src/db/schema.sql`, `frontend/src/context/SseContext.tsx`, `frontend/src/pages/LineagePage.tsx`) so you can explain every line.
+  6. Push to GitHub (`git push origin main --tags`), deploy backend+Postgres to Render (`render.yaml`) and frontend to Vercel (`frontend/vercel.json`).
+  7. Submit the assignment form.

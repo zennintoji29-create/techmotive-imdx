@@ -1,7 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, X } from 'lucide-react';
 import { ApiError, apiFetch } from '../api/client';
 import { AccessRequest, BulkItemResult } from '../api/types';
+import { SensitivityBadge, StatusBadge } from '../components/Badge';
+import { PageHeader } from '../components/PageHeader';
 import { useSse } from '../context/SseContext';
 
 function formatRelativeTime(iso: string | null): string {
@@ -20,13 +23,11 @@ export function InboxPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [capWarning, setCapWarning] = useState('');
 
-  // Bulk controls
   const [bulkReason, setBulkReason] = useState('');
   const [bulkDays, setBulkDays] = useState('');
   const [bulkSummary, setBulkSummary] = useState<BulkItemResult[] | null>(null);
   const summaryDialogRef = useRef<HTMLDialogElement>(null);
 
-  // Single-item inline controls
   const [rowDays, setRowDays] = useState<Record<number, string>>({});
   const [rowReason, setRowReason] = useState<Record<number, string>>({});
   const [rowError, setRowError] = useState<Record<number, string>>({});
@@ -100,7 +101,6 @@ export function InboxPage() {
         'inbox',
         'pending',
       ]);
-      // Optimistically remove selected items immediately
       if (previous) {
         queryClient.setQueryData<{ items: AccessRequest[] }>(
           ['requests', 'inbox', 'pending'],
@@ -115,7 +115,6 @@ export function InboxPage() {
       const failedIds = new Set(
         res.results.filter((r) => r.status !== 'ok').map((r) => r.id)
       );
-      // Roll back ONLY failed items
       if (context?.previous && failedIds.size > 0) {
         const rolledBack = context.previous.items.filter((item) =>
           failedIds.has(item.id)
@@ -171,37 +170,34 @@ export function InboxPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Owner Approval Inbox</h1>
-          <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            Review access requests for datasets owned by your team.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button
-            type="button"
-            className={`btn ${tab === 'pending' ? 'btn-primary' : ''}`}
-            onClick={() => {
-              setTab('pending');
-              setSelectedIds([]);
-            }}
-          >
-            Pending
-          </button>
-          <button
-            type="button"
-            className={`btn ${tab === 'approved' ? 'btn-primary' : ''}`}
-            onClick={() => {
-              setTab('approved');
-              setSelectedIds([]);
-            }}
-          >
-            Active Approved
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Owner Approval Inbox"
+        subtitle="Review and act on access requests for datasets owned by your team."
+        actions={
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              type="button"
+              className={`btn ${tab === 'pending' ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setTab('pending');
+                setSelectedIds([]);
+              }}
+            >
+              Pending
+            </button>
+            <button
+              type="button"
+              className={`btn ${tab === 'approved' ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setTab('approved');
+                setSelectedIds([]);
+              }}
+            >
+              Active Approved
+            </button>
+          </div>
+        }
+      />
 
       {conflictBanner && (
         <div
@@ -213,7 +209,7 @@ export function InboxPage() {
           <span>{conflictBanner}</span>
           <button
             type="button"
-            className="btn"
+            className="btn btn-sm"
             onClick={() => setConflictBanner('')}
           >
             Dismiss
@@ -222,18 +218,28 @@ export function InboxPage() {
       )}
 
       {tab === 'pending' && selectedIds.length > 0 && (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--primary)' }}>
-          <div style={{ fontWeight: 700, marginBottom: '0.5rem' }}>
-            Bulk Action ({selectedIds.length} selected, max 50)
+        <div
+          className="panel"
+          style={{
+            marginBottom: '1rem',
+            borderColor: 'var(--color-accent)',
+            position: 'sticky',
+            top: 64,
+            zIndex: 'var(--z-sticky)',
+            boxShadow: 'var(--shadow-md)',
+          }}
+        >
+          <div style={{ fontWeight: 700, marginBottom: '0.5rem' }} className="tabular-nums">
+            {selectedIds.length} selected (max 50 per batch)
           </div>
           {capWarning && (
-            <p role="alert" style={{ color: 'var(--warning)', margin: '0 0 0.5rem', fontSize: '0.88rem' }}>
+            <p role="alert" style={{ color: 'var(--color-warning)', margin: '0 0 0.5rem', fontSize: '0.88rem', fontWeight: 600 }}>
               {capWarning}
             </p>
           )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
             <div style={{ flex: '1 1 240px' }}>
-              <label htmlFor="bulk-reason" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem' }}>
+              <label htmlFor="bulk-reason" style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem' }}>
                 Reason (required)
               </label>
               <input
@@ -245,7 +251,7 @@ export function InboxPage() {
               />
             </div>
             <div style={{ width: 150 }}>
-              <label htmlFor="bulk-days" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem' }}>
+              <label htmlFor="bulk-days" style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem' }}>
                 Granted days (opt)
               </label>
               <input
@@ -266,7 +272,8 @@ export function InboxPage() {
                 disabled={!bulkReason.trim() || bulkMutation.isPending}
                 onClick={() => handleBulk('approve')}
               >
-                Bulk Approve
+                <Check size={15} aria-hidden />
+                <span>Bulk Approve</span>
               </button>
               <button
                 type="button"
@@ -274,7 +281,8 @@ export function InboxPage() {
                 disabled={!bulkReason.trim() || bulkMutation.isPending}
                 onClick={() => handleBulk('deny')}
               >
-                Bulk Deny
+                <X size={15} aria-hidden />
+                <span>Bulk Deny</span>
               </button>
             </div>
           </div>
@@ -312,7 +320,13 @@ export function InboxPage() {
             const errMsg = rowError[req.id];
 
             return (
-              <article key={req.id} className="card">
+              <article
+                key={req.id}
+                className="card"
+                style={{
+                  borderColor: isSelected ? 'var(--color-accent)' : 'var(--color-border)',
+                }}
+              >
                 <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
                   {tab === 'pending' && (
                     <input
@@ -327,19 +341,23 @@ export function InboxPage() {
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                       <div>
-                        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
+                        <h2 style={{ margin: 0, fontSize: '1.02rem' }}>
                           {req.dataset_name || req.dataset_id}
                         </h2>
-                        <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                          Requester: <strong>{req.requester_name}</strong> · Requested:{' '}
-                          <strong>{req.requested_days} days</strong> · Sensitivity:{' '}
-                          <strong>{req.dataset_sensitivity}</strong>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--color-muted-fg)', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', marginTop: '0.2rem' }} className="tabular-nums">
+                          <span>
+                            Requester: <strong>{req.requester_name}</strong> · Requested:{' '}
+                            <strong>{req.requested_days} days</strong>
+                          </span>
+                          {req.dataset_sensitivity && (
+                            <SensitivityBadge sensitivity={req.dataset_sensitivity} />
+                          )}
                         </div>
                       </div>
-                      <span className={`badge badge-${req.status}`}>{req.status}</span>
+                      <StatusBadge status={req.status} />
                     </div>
 
-                    <p style={{ margin: '0.5rem 0', fontSize: '0.92rem' }}>{req.purpose}</p>
+                    <p style={{ margin: '0.5rem 0', fontSize: '0.9rem' }}>{req.purpose}</p>
 
                     {errMsg && (
                       <div className="banner banner-danger" role="alert" style={{ marginBottom: '0.5rem' }}>
@@ -469,7 +487,7 @@ export function InboxPage() {
         </h2>
         {bulkSummary && (
           <>
-            <p style={{ fontWeight: 600 }}>
+            <p style={{ fontWeight: 600 }} className="tabular-nums">
               {bulkSummary.filter((r) => r.status === 'ok').length} succeeded,{' '}
               {bulkSummary.filter((r) => r.status !== 'ok').length} failed
             </p>
@@ -478,11 +496,11 @@ export function InboxPage() {
                 <li key={r.id} style={{ marginBottom: '0.4rem' }}>
                   <strong>{r.dataset_name}</strong> (#{r.id}):{' '}
                   {r.status === 'ok' ? (
-                    <span style={{ color: 'var(--success)' }}>
+                    <span style={{ color: 'var(--color-success)' }}>
                       OK{r.granted_days ? ` (${r.granted_days}d${r.clamped ? ', clamped' : ''})` : ''}
                     </span>
                   ) : (
-                    <span style={{ color: 'var(--danger)' }}>
+                    <span style={{ color: 'var(--color-destructive)' }}>
                       {r.status.toUpperCase()} —{' '}
                       {r.conflict?.acted_by
                         ? `already ${r.conflict.action} by ${r.conflict.acted_by} (${formatRelativeTime(r.conflict.acted_at)})`
