@@ -20,6 +20,8 @@ export interface Dataset {
   description: string;
   row_count_approx: number;
   last_updated: string;
+  upstream_count?: number;
+  downstream_count?: number;
 }
 
 export type RequestStatus =

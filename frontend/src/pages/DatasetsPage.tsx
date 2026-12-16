@@ -10,6 +10,7 @@ export function DatasetsPage() {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [sensitivity, setSensitivity] = useState<Sensitivity | ''>('');
+  const [approvableOnly, setApprovableOnly] = useState(false);
   const [page, setPage] = useState(0);
 
   useEffect(() => {
@@ -21,7 +22,7 @@ export function DatasetsPage() {
   }, [searchInput]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['datasets', debouncedQ, sensitivity, page],
+    queryKey: ['datasets', debouncedQ, sensitivity, approvableOnly, page],
     queryFn: () => {
       const params = new URLSearchParams({
         limit: String(PAGE_SIZE),
@@ -29,6 +30,7 @@ export function DatasetsPage() {
       });
       if (debouncedQ) params.set('q', debouncedQ);
       if (sensitivity) params.set('sensitivity', sensitivity);
+      if (approvableOnly) params.set('approvable', 'true');
       return apiFetch<{ items: Dataset[]; total: number }>(
         `/datasets?${params.toString()}`
       );
@@ -98,6 +100,19 @@ export function DatasetsPage() {
             <option value="restricted">Restricted</option>
           </select>
         </div>
+
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minHeight: 44, cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem' }}>
+          <input
+            type="checkbox"
+            checked={approvableOnly}
+            onChange={(e) => {
+              setApprovableOnly(e.target.checked);
+              setPage(0);
+            }}
+            style={{ width: 18, height: 18 }}
+          />
+          <span>Approvable now</span>
+        </label>
       </div>
 
       {isLoading && (

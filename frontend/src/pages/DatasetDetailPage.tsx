@@ -106,10 +106,16 @@ export function DatasetDetailPage() {
         <p style={{ margin: '0.5rem 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
           Approx rows: {ds.row_count_approx.toLocaleString()} · Last updated:{' '}
           {String(ds.last_updated).slice(0, 10)}
+          {ds.upstream_count !== undefined && ds.downstream_count !== undefined && (
+            <>
+              {' '}· Upstream: <strong>{ds.upstream_count}</strong> · Downstream:{' '}
+              <strong>{ds.downstream_count}</strong>
+            </>
+          )}
         </p>
         <div style={{ marginTop: '0.75rem' }}>
           <Link to={`/lineage?focus=${ds.id}`} className="btn">
-            Inspect Lineage & Impact
+            Open in lineage
           </Link>
         </div>
       </div>

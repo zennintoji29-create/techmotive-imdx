@@ -117,11 +117,15 @@ export async function runSeed() {
       );
     }
 
-    // Seed sample pending/approved requests only in non-production when access_requests is empty
+    // Seed realistic demo requests only when SEED_DEMO=true (never in production or clean default seed)
     const { rows: countRows } = await client.query(
       'SELECT COUNT(*)::int AS cnt FROM access_requests'
     );
-    if (config.nodeEnv !== 'production' && countRows[0].cnt === 0) {
+    if (
+      config.nodeEnv !== 'production' &&
+      process.env.SEED_DEMO === 'true' &&
+      countRows[0].cnt === 0
+    ) {
       const { rows: userRows } = await client.query(
         'SELECT id, username, name, role FROM users'
       );

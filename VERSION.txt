@@ -20,3 +20,21 @@ PHASE 1 (v0.1) - Fix the 4 known QA failures
   - Backend tests: cd backend && npm test run twice in a row -> 8/8 PASS, 8/8 PASS
   - Playwright E2E: cd e2e && npx playwright test -> 3/3 PASS (31.6s; conflict.spec.ts, lineage-perf.spec.ts 53.6/51.3 fps, sse-reconnect.spec.ts with offline banner)
 - Still open: Proceed to Phase 2 wiring & flow completeness.
+
+--------------------------------------------------------------------------------
+PHASE 2 (v0.2) - Wiring and flow completeness
+- What was missing/changed:
+  a) Added "Approvable now" filter (GET /datasets?approvable=true and checkbox in DatasetsPage.tsx) alongside "Approvers available" badges and DatasetDetailPage warning for unseeded owner teams.
+  b) Added queryClient.clear() to AuthContext.logout() so back button after logout never exposes private cached data.
+  c) Added upstream_count and downstream_count to GET /datasets/:id and rendered them on DatasetDetailPage.tsx with "Open in lineage" link.
+  d) Removed sample requests from default clean seed (seed.ts only seeds sample requests when SEED_DEMO=true), added `make demo` target to Makefile.
+  e) Added e2e/tests/phase2-flows.spec.ts covering deep links, approvable filter, detail counts, and logout cleanup.
+- Files changed:
+  - backend/src/routes/datasets.ts, backend/src/db/seed.ts, Makefile
+  - frontend/src/api/types.ts, frontend/src/context/AuthContext.tsx, frontend/src/pages/DatasetsPage.tsx, frontend/src/pages/DatasetDetailPage.tsx
+  - e2e/tests/phase2-flows.spec.ts
+- Verification (real runs):
+  - Clean stack: docker compose down -v && docker compose up --build -d -> /health 200 ok
+  - Backend tests: 8/8 PASS
+  - Playwright E2E: 4/4 PASS (31.7s; phase2-flows.spec.ts, conflict.spec.ts, lineage-perf.spec.ts, sse-reconnect.spec.ts)
+- Still open: Proceed to Phase 3 security hardening.

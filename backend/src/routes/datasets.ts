@@ -12,6 +12,7 @@ const listDatasetsQuerySchema = z.object({
   layer: z
     .enum(['source', 'raw', 'clean', 'joined', 'mart', 'export', ''])
     .optional(),
+  approvable: z.enum(['true', 'false', '']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -21,7 +22,7 @@ export async function datasetRoutes(app: FastifyInstance) {
     '/datasets',
     { preHandler: [authenticate] },
     async (request) => {
-      const { q, sensitivity, layer, limit, offset } =
+      const { q, sensitivity, layer, approvable, limit, offset } =
         listDatasetsQuerySchema.parse(request.query);
 
       const conditions: string[] = [];
@@ -41,6 +42,10 @@ export async function datasetRoutes(app: FastifyInstance) {
       if (layer && layer.length > 0) {
         params.push(layer);
         conditions.push(`layer = $${params.length}`);
+      }
+
+      if (approvable === 'true') {
+        conditions.push(`owner_team && ARRAY['alice', 'bob']::text[]`);
       }
 
       const whereClause =
@@ -79,8 +84,10 @@ export async function datasetRoutes(app: FastifyInstance) {
     async (request) => {
       const { id } = request.params as { id: string };
       const { rows } = await pool.query(
-        `SELECT id, name, layer, sensitivity, owner_team, description, row_count_approx, last_updated
-         FROM datasets WHERE id = $1`,
+        `SELECT d.id, d.name, d.layer, d.sensitivity, d.owner_team, d.description, d.row_count_approx, d.last_updated,
+                (SELECT COUNT(*)::int FROM lineage_edges WHERE target_id = d.id) AS upstream_count,
+                (SELECT COUNT(*)::int FROM lineage_edges WHERE source_id = d.id) AS downstream_count
+         FROM datasets d WHERE d.id = $1`,
         [id]
       );
       if (rows.length === 0) {

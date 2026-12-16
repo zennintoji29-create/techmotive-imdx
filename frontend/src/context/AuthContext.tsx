@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch, setSessionExpiredHandler } from '../api/client';
 import { User } from '../api/types';
 
@@ -15,6 +16,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem('imdx_token')
   );
@@ -62,10 +64,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     localStorage.removeItem('imdx_token');
     localStorage.removeItem('imdx_user');
+    queryClient.clear();
     setToken(null);
     setUser(null);
     setSessionExpired(false);
-  }, []);
+  }, [queryClient]);
 
   const clearSessionExpired = useCallback(() => {
     setSessionExpired(false);
