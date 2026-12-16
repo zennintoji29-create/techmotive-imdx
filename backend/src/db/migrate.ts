@@ -1,0 +1,58 @@
+import fs from 'fs';
+import path from 'path';
+import { adminPool } from './pool';
+import { config } from '../config';
+
+export async function runMigrations() {
+  const schemaPath = path.join(__dirname, 'schema.sql');
+  const sql = fs.readFileSync(schemaPath, 'utf-8');
+
+  const client = await adminPool.connect();
+  try {
+    await client.query(sql);
+
+    // Create restricted app role if it does not exist and lock down audit_events grants
+    const appUser = config.appDbUser.replace(/[^a-zA-Z0-9_]/g, '');
+    const appPass = config.appDbPassword.replace(/'/g, "''");
+
+    await client.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${appUser}') THEN
+          CREATE ROLE ${appUser} LOGIN PASSWORD '${appPass}';
+        ELSE
+          ALTER ROLE ${appUser} WITH LOGIN PASSWORD '${appPass}';
+        END IF;
+      END
+      $$;
+    `);
+
+    await client.query(`GRANT USAGE ON SCHEMA public TO ${appUser};`);
+    await client.query(
+      `GRANT SELECT, INSERT, UPDATE, DELETE ON users, datasets, lineage_edges, access_requests TO ${appUser};`
+    );
+    await client.query(
+      `GRANT USAGE, SELECT ON SEQUENCE users_id_seq, access_requests_id_seq TO ${appUser};`
+    );
+
+    // Explicitly grant ONLY SELECT and INSERT on audit_events (no UPDATE/DELETE/TRUNCATE)
+    await client.query(`REVOKE ALL ON audit_events FROM ${appUser};`);
+    await client.query(`GRANT SELECT, INSERT ON audit_events TO ${appUser};`);
+    await client.query(
+      `GRANT USAGE, SELECT ON SEQUENCE audit_events_id_seq TO ${appUser};`
+    );
+
+    console.log('Migrations applied and restricted DB role configured.');
+  } finally {
+    client.release();
+  }
+}
+
+if (require.main === module) {
+  runMigrations()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error('Migration failed:', err);
+      process.exit(1);
+    });
+}

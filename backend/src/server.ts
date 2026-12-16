@@ -1,0 +1,36 @@
+import { buildApp } from './app';
+import { config } from './config';
+import { runMigrations } from './db/migrate';
+import { runSeed } from './db/seed';
+import { startPgListener, stopPgListener } from './services/events';
+import { startExpiryWorker, stopExpiryWorker } from './services/expiry';
+
+async function start() {
+  // Idempotent migrate + seed on startup (safe for clean clones & PaaS deploys)
+  await runMigrations();
+  await runSeed();
+
+  const app = await buildApp();
+  await startPgListener();
+  startExpiryWorker();
+
+  const shutdown = async () => {
+    stopExpiryWorker();
+    await stopPgListener();
+    await app.close();
+    process.exit(0);
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  try {
+    await app.listen({ port: config.port, host: '0.0.0.0' });
+    console.log(`IMDX API listening on port ${config.port}`);
+  } catch (err) {
+    app.log.error(err);
+    process.exit(1);
+  }
+}
+
+start();

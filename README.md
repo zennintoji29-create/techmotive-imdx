@@ -1,0 +1,92 @@
+# IMDX Data Access Console
+
+End-to-end internal data access governance console with role-based access control, atomic concurrency-safe approvals, immutable PostgreSQL audit logging, Server-Sent Events (SSE) live updates, transitive lineage & impact analysis, and an interactive Cytoscape.js lineage explorer.
+
+## Quick Start (Docker Compose)
+
+1. Copy environment variables:
+   ```bash
+   cp .env.example .env
+   ```
+2. Build, start PostgreSQL + API + Web, run migrations, and seed `graph.json` (300 datasets, 573 edges, 5 fake users):
+   ```bash
+   make run
+   ```
+   Or manually without `make`:
+   ```bash
+   docker compose up --build -d
+   docker compose exec -T api node dist/db/migrate.js
+   docker compose exec -T api node dist/db/seed.js
+   ```
+
+## URLs
+
+- **Web Console**: http://localhost:5173
+- **Backend API**: http://localhost:3001
+- **Health Check**: http://localhost:3001/health
+
+## Test Credentials (Fake Data Only)
+
+All seeded accounts use password: `password123`
+
+| Username | Name | Role | Owner Team |
+| :--- | :--- | :--- | :--- |
+| `consumer1` | Maya Lin | `consumer` | — |
+| `consumer2` | Liam Patel | `consumer` | — |
+| `alice` | Alice Chen | `owner` | `["alice", "bob"]` |
+| `bob` | Bob Rivera | `owner` | `["alice", "bob"]` |
+| `auditor` | Elena Vance | `auditor` | — (read-only on all) |
+
+## Environment Variables (`.env.example`)
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `3001` | Fastify API port |
+| `DATABASE_ADMIN_URL` | `postgresql://imdx_admin:...` | Admin connection for migrations & triggers |
+| `DATABASE_URL` | `postgresql://imdx_app:...` | Restricted app role (no UPDATE/DELETE on `audit_events`) |
+| `JWT_SECRET` | `dev-only-...` | HS256 signing secret |
+| `JWT_EXPIRES_IN` | `15m` | Short-lived JWT expiry |
+| `DAY_SECONDS` | `86400` | Seconds per logical day (set to `5` for fast expiry testing) |
+| `EXPIRY_POLL_MS` | `2000` | Background expiry worker interval (ms) |
+| `ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allowed CORS origins (no `*` in `NODE_ENV=production`) |
+| `VITE_API_URL` | `http://localhost:3001` | API base URL baked into frontend build (`ARG VITE_API_URL`) |
+
+## Running Tests
+
+```bash
+# Backend integration tests (requires running PostgreSQL)
+cd backend && npm test
+
+# Playwright E2E + Lineage perf tests (requires running stack on :5173 and :3001)
+cd e2e && npx playwright install chromium && npm test
+```
+
+## Deployment Notes
+
+- **Frontend (`frontend/vercel.json`)**: Static Vite SPA. Deploy `frontend/` to **Vercel** (uses `frontend/vercel.json` SPA rewrites) with `VITE_API_URL` pointing to the hosted API URL.
+- **Backend + PostgreSQL (`render.yaml`)**: Deploy via **Render** Blueprint (`render.yaml`) which provisions PostgreSQL 16 + Node web service (`rootDir: backend`, `node dist/server.js`). On startup, `server.ts` runs idempotent `runMigrations()` + `runSeed()` automatically, reads `PORT` and `DATABASE_URL`, and fails fast if `NODE_ENV=production` without a strong `JWT_SECRET` or with wildcard `ALLOWED_ORIGINS`.
+
+## Requirements Table
+
+| Requirement | Status | Evidence / Verification |
+| :--- | :--- | :--- |
+| `graph.json` untouched & seeded (300 nodes, 573 edges) | Passed | `docker compose down -v` + `migrate.js` + `seed.js` seeded 5 users, 300 datasets, 573 edges |
+| Auth (5 users, JWT, rate-limit, 401 `SESSION_EXPIRED`) | Passed | `backend/tests/api.test.ts` (test 1) |
+| IDOR protection (404 on other consumer's request) | Passed | `backend/tests/api.test.ts` (test 2) |
+| Datasets search/filter/pagination + indexes | Passed | `backend/src/routes/datasets.ts`, `schema.sql`, verified in `conflict.spec.ts` |
+| Requests state machine & atomic race 409 | Passed | `backend/tests/api.test.ts` (tests 3 & 4), `e2e/tests/conflict.spec.ts` |
+| Bulk approve/deny (`<=50`, per-item results, clamped days) | Passed | `backend/tests/api.test.ts` (test 5) |
+| Expiry worker + lazy read check + `DAY_SECONDS` | Passed | `backend/tests/api.test.ts` (test 8, `DAY_SECONDS=1`) |
+| Append-only `audit_events` (triggers + role grants + CSV) | Passed | `backend/tests/api.test.ts` (test 6: `imdx_app` non-superuser + `UPDATE`/`DELETE`/`TRUNCATE` rejected by both role and triggers) |
+| SSE `/events` (`Last-Event-ID`, `resync`, 15s heartbeat) | Passed | `e2e/tests/conflict.spec.ts` + `e2e/tests/sse-reconnect.spec.ts` (30s offline + replay + resync) |
+| Impact `GET /datasets/:id/impact` (single recursive CTE) | Passed | `backend/tests/api.test.ts` (test 7: `<= 3` SQL queries) |
+| Frontend routes, mobile-first 360px, a11y, Cytoscape 300/1000 | Passed | `tsc && vite build`; `e2e/tests/lineage-perf.spec.ts` (300 nodes: 56.1–60.1 fps / 3.7–5.3 ms; 1000 nodes: 40.2–42.1 fps / 8.7–10.3 ms) |
+| Playwright E2E (`conflict.spec.ts`, `lineage-perf.spec.ts`, `sse-reconnect.spec.ts`) | Passed | 3/3 passed on 2 consecutive runs against Docker Compose (`:5173` & `:3001`) |
+| Lighthouse mobile (authenticated `/datasets`) | Passed | Logged in as `consumer1` via CDP (`http://localhost:5173/datasets`): Perf 99, A11y 100, Best Practices 100, SEO 82 |
+
+## Stand-ins & Assumptions
+
+| Item | Detail |
+| :--- | :--- |
+| Single-instance SSE bus | `events.ts` uses `LISTEN/NOTIFY` + in-process `EventEmitter`; works out of the box for single-node and multi-node Postgres setups. |
+| `graph.json` path | Located at `Track2_Fullstack_Frontend/graph.json`; mounted read-only into the `api` container via `docker-compose.yml` and referenced via `GRAPH_JSON_PATH` in `render.yaml`. |

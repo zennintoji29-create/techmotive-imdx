@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-imdx_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-imdx_admin_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-imdx}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-imdx_admin} -d ${POSTGRES_DB:-imdx}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3001
+      DATABASE_ADMIN_URL: postgresql://${POSTGRES_USER:-imdx_admin}:${POSTGRES_PASSWORD:-imdx_admin_pass}@db:5432/${POSTGRES_DB:-imdx}
+      DATABASE_URL: postgresql://${APP_DB_USER:-imdx_app}:${APP_DB_PASSWORD:-imdx_app_pass}@db:5432/${POSTGRES_DB:-imdx}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production-min-32-chars}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      DAY_SECONDS: ${DAY_SECONDS:-86400}
+      EXPIRY_POLL_MS: ${EXPIRY_POLL_MS:-2000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      GRAPH_JSON_PATH: /app/data/graph.json
+    volumes:
+      - ./Track2_Fullstack_Frontend/graph.json:/app/data/graph.json:ro
+    ports:
+      - "3001:3001"
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
+volumes:
+  pgdata:
