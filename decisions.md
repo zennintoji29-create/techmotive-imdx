@@ -25,9 +25,9 @@
   - **React Flow** renders each node as a React DOM element + SVG edges, which causes heavy DOM/layout thrashing at 300–1,000 nodes during pan/zoom.
   - **D3 SVG** creates 300–1,000+ `<g>`/`<path>` DOM nodes, hitting SVG paint bottlenecks when dimming/highlighting all elements.
   - **Cytoscape.js** renders the entire graph onto a single HTML5 `<canvas>`, uses precomputed layered positions (`layout: { name: 'preset' }`, zero live force simulation), hides labels below a zoom threshold (`min-zoomed-font-size: 8`), enables `textureOnViewport: true` and `hideEdgesOnViewport: true` during pan/zoom, and batches class updates via `cy.batch(...)`.
-- **Measured Numbers (300 vs 1,000 nodes)** via `e2e/tests/lineage-perf.spec.ts` (headless Chromium against Docker Compose, barycenter-ordered 6-layer bezier layout):
-  - **300 nodes**: `highlightMs = 6.6 ms`, `avgFrameMs = 18.5 ms`, `fps = 54.1`
-  - **1,000 nodes**: `highlightMs = 9.7 ms`, `avgFrameMs = 41.33 ms`, `fps = 24.2`
+- **Measured Numbers (300 vs 1,000 nodes)** via `e2e/tests/lineage-perf.spec.ts` (headless Chromium against Docker Compose, barycenter-ordered 6-layer layout):
+  - **300 nodes** (`bezier` edges + arrows): `highlightMs = 7 ms`, `avgFrameMs = 18.22 ms`, `fps = 54.9`
+  - **1,000 nodes** (`haystack` edges without arrows above 500 nodes + pan edge hiding): `highlightMs = 15.8 ms`, `avgFrameMs = 21.15 ms`, `fps = 47.3` (up from `24.2 fps` before the `>500`-node optimization)
 - **Observed Bottleneck**: At 1,000 nodes on canvas with `bezier` curves, per-frame pan/zoom redraw cost increases (`18.5 ms` -> `41.33 ms`) as more node geometries and curved edges are composited; mitigated by `cy.batch()`, `textureOnViewport: true`, `hideEdgesOnViewport: true`, and zoom-gated labels (`zoom > 1.0` or focused/neighbour nodes).
 
 ## Q4: SSE 30s Disconnect, `Last-Event-ID` Replay & `resync`

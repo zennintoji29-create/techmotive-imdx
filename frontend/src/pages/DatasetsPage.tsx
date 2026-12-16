@@ -164,9 +164,20 @@ export function DatasetsPage() {
                   </span>
                 </div>
 
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  Layer: <strong>{ds.layer}</strong> · Owners:{' '}
-                  <strong>{ds.owner_team.join(', ')}</strong>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                  <span>
+                    Layer: <strong>{ds.layer}</strong> · Owners:{' '}
+                    <strong>{ds.owner_team.join(', ')}</strong>
+                  </span>
+                  {ds.owner_team.some((m) => m === 'alice' || m === 'bob') ? (
+                    <span className="badge badge-approved" style={{ fontSize: '0.68rem' }}>
+                      Approvers available
+                    </span>
+                  ) : (
+                    <span className="badge badge-expired" style={{ fontSize: '0.68rem' }}>
+                      Demo: no owner login
+                    </span>
+                  )}
                 </div>
 
                 <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text)' }}>

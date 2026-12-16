@@ -233,6 +233,8 @@ export function LineagePage() {
   useEffect(() => {
     if (!containerRef.current || !computed) return;
 
+    const isLargeGraph = computed.nodeCount > 500;
+
     const cy = cytoscape({
       container: containerRef.current,
       elements: computed.elements,
@@ -268,14 +270,28 @@ export function LineagePage() {
         },
         {
           selector: 'edge',
+          style: isLargeGraph
+            ? {
+                width: 0.9,
+                'line-color': '#94a3b8',
+                'target-arrow-shape': 'none',
+                'curve-style': 'haystack',
+                opacity: 0.18,
+              }
+            : {
+                width: 1.1,
+                'line-color': '#94a3b8',
+                'target-arrow-color': '#94a3b8',
+                'target-arrow-shape': 'triangle',
+                'arrow-scale': 0.7,
+                'curve-style': 'bezier',
+                opacity: 0.25,
+              },
+        },
+        {
+          selector: 'edge.pan-hidden',
           style: {
-            width: 1.1,
-            'line-color': '#94a3b8',
-            'target-arrow-color': '#94a3b8',
-            'target-arrow-shape': 'triangle',
-            'arrow-scale': 0.7,
-            'curve-style': 'bezier',
-            opacity: 0.25,
+            display: 'none',
           },
         },
         {
@@ -338,8 +354,22 @@ export function LineagePage() {
       cy.nodes().addClass('zoom-labels');
     }
 
+    let panRestoreTimer: number | null = null;
+    let edgesHiddenForPan = false;
+
     cy.on('pan zoom', () => {
       updateLayerHeaders(cy);
+      if (isLargeGraph) {
+        if (!edgesHiddenForPan) {
+          edgesHiddenForPan = true;
+          cy.edges().addClass('pan-hidden');
+        }
+        if (panRestoreTimer !== null) window.clearTimeout(panRestoreTimer);
+        panRestoreTimer = window.setTimeout(() => {
+          edgesHiddenForPan = false;
+          cy.edges().removeClass('pan-hidden');
+        }, 120);
+      }
       const shouldShow = cy.zoom() > 1.0;
       if (shouldShow !== labelsVisibleByZoom) {
         labelsVisibleByZoom = shouldShow;

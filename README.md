@@ -78,7 +78,7 @@ cd e2e && npx playwright install chromium && npm test
 | Append-only `audit_events` (triggers + role grants + CSV) | Passed | `backend/tests/api.test.ts` (test 6: `imdx_app` non-superuser + `UPDATE`/`DELETE`/`TRUNCATE` rejected by both role and triggers) |
 | SSE `/events` (`Last-Event-ID`, `resync`, 15s heartbeat) | Passed | `e2e/tests/conflict.spec.ts` + `e2e/tests/sse-reconnect.spec.ts` (30s offline + replay + resync) |
 | Impact `GET /datasets/:id/impact` (single recursive CTE) | Passed | `backend/tests/api.test.ts` (test 7: `<= 3` SQL queries) |
-| Frontend routes, mobile-first 360px, a11y, Cytoscape 300/1000 | Passed | `tsc && vite build`; `e2e/tests/lineage-perf.spec.ts` (300 nodes: 56.1–60.1 fps / 3.7–5.3 ms; 1000 nodes: 40.2–42.1 fps / 8.7–10.3 ms) |
+| Frontend routes, mobile-first 360px, a11y, Cytoscape 300/1000 | Passed | `tsc && vite build`; `e2e/tests/lineage-perf.spec.ts` (300 nodes: 54.9 fps / 7 ms; 1000 nodes: 47.3 fps / 15.8 ms) |
 | Playwright E2E (`conflict.spec.ts`, `lineage-perf.spec.ts`, `sse-reconnect.spec.ts`) | Passed | 3/3 passed on 2 consecutive runs against Docker Compose (`:5173` & `:3001`) |
 | Lighthouse mobile (authenticated `/datasets`) | Passed | Logged in as `consumer1` via CDP (`http://localhost:5173/datasets`): Perf 100, A11y 100, Best Practices 100, SEO 91 |
 
@@ -86,6 +86,7 @@ cd e2e && npx playwright install chromium && npm test
 
 | Item | Detail |
 | :--- | :--- |
+| Seeded owner logins vs `graph.json` teams | Per the brief, only 2 owner accounts (`alice`, `bob`) are seeded; `graph.json` has 15 owner teams, so datasets owned by the other 14 teams have no seeded approver login. `DatasetsPage` marks `alice`/`bob` datasets as `Approvers available` and `DatasetDetailPage` warns consumers before submitting requests for other teams. |
 | Render free-tier sleep & cold-start | On Render's `free` plan, the API service spins down after inactivity; the first request after sleep incurs a cold-start delay while the container wakes and runs idempotent `runMigrations()` + `runSeed()`. |
 | Expiry worker caveat on free tier | Because the background `setInterval` expiry worker pauses while a free-tier container is asleep, overdue approvals are also checked lazily on every `GET /requests` and `GET /audit` read via `expireOverdueRequests()`. |
 | Single-instance SSE bus | `events.ts` uses `LISTEN/NOTIFY` + in-process `EventEmitter`; works out of the box for single-node and multi-node Postgres setups. |

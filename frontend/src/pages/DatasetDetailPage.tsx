@@ -105,6 +105,13 @@ export function DatasetDetailPage() {
       {user?.role === 'consumer' && (
         <div className="card">
           <h2 style={{ marginTop: 0, fontSize: '1.2rem' }}>Request Access</h2>
+          {!ds.owner_team.some((m) => m === 'alice' || m === 'bob') && (
+            <div className="banner banner-warning" role="status" style={{ marginBottom: '1rem' }}>
+              <span>
+                No owner login is seeded for <strong>{ds.owner_team.join(', ')}</strong> in this demo. Only datasets owned by <strong>alice</strong> or <strong>bob</strong> can be approved via the Owner Inbox.
+              </span>
+            </div>
+          )}
           <form onSubmit={handleSubmit} noValidate>
             <div style={{ marginBottom: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
