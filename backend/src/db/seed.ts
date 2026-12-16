@@ -116,11 +116,11 @@ export async function runSeed() {
       );
     }
 
-    // Seed sample pending/approved requests only if access_requests is empty
+    // Seed sample pending/approved requests only in non-production when access_requests is empty
     const { rows: countRows } = await client.query(
       'SELECT COUNT(*)::int AS cnt FROM access_requests'
     );
-    if (countRows[0].cnt === 0) {
+    if (config.nodeEnv !== 'production' && countRows[0].cnt === 0) {
       const { rows: userRows } = await client.query(
         'SELECT id, username, name, role FROM users'
       );

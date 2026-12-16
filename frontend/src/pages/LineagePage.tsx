@@ -6,6 +6,8 @@ import { apiFetch } from '../api/client';
 import { GraphEdge, GraphNode, ImpactResponse, Layer } from '../api/types';
 
 const LAYERS: Layer[] = ['source', 'raw', 'clean', 'joined', 'mart', 'export'];
+const COL_SPACING = 220;
+const ROW_SPACING = 28;
 
 const SENSITIVITY_COLORS: Record<string, string> = {
   public: '#15803d',
@@ -14,6 +16,10 @@ const SENSITIVITY_COLORS: Record<string, string> = {
   restricted: '#b91c1c',
 };
 
+/**
+ * Orders nodes within each of the 6 layers using 2-pass barycenter heuristic
+ * (left-to-right then right-to-left) to minimize edge crossings.
+ */
 function computeLayeredElements(
   nodes: GraphNode[],
   edges: GraphEdge[],
@@ -52,17 +58,68 @@ function computeLayeredElements(
     finalEdges = expandedEdges;
   }
 
-  const byLayer = new Map<string, GraphNode[]>();
+  const byLayer = new Map<Layer, GraphNode[]>();
   for (const l of LAYERS) byLayer.set(l, []);
   for (const n of finalNodes) {
-    const arr = byLayer.get(n.layer) || [];
-    arr.push(n);
-    byLayer.set(n.layer, arr);
+    byLayer.get(n.layer)?.push(n);
+  }
+
+  const parents = new Map<string, string[]>();
+  const children = new Map<string, string[]>();
+  for (const e of finalEdges) {
+    if (!children.has(e.source)) children.set(e.source, []);
+    children.get(e.source)!.push(e.target);
+    if (!parents.has(e.target)) parents.set(e.target, []);
+    parents.get(e.target)!.push(e.source);
+  }
+
+  const orderIndex = new Map<string, number>();
+  const refreshIndices = () => {
+    for (const l of LAYERS) {
+      const list = byLayer.get(l)!;
+      list.forEach((n, idx) => orderIndex.set(n.id, idx));
+    }
+  };
+  refreshIndices();
+
+  const sortByBarycenter = (
+    list: GraphNode[],
+    neighborMap: Map<string, string[]>
+  ) => {
+    const scores = new Map<string, number>();
+    list.forEach((n, idx) => {
+      const nbrs = neighborMap.get(n.id) || [];
+      const valid = nbrs
+        .map((id) => orderIndex.get(id))
+        .filter((v): v is number => v !== undefined);
+      if (valid.length === 0) {
+        scores.set(n.id, idx);
+      } else {
+        scores.set(
+          n.id,
+          valid.reduce((a, b) => a + b, 0) / valid.length
+        );
+      }
+    });
+    list.sort((a, b) => (scores.get(a.id) ?? 0) - (scores.get(b.id) ?? 0));
+  };
+
+  // Sweep left-to-right then right-to-left
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < LAYERS.length; i++) {
+      sortByBarycenter(byLayer.get(LAYERS[i])!, parents);
+      refreshIndices();
+    }
+    for (let i = LAYERS.length - 2; i >= 0; i--) {
+      sortByBarycenter(byLayer.get(LAYERS[i])!, children);
+      refreshIndices();
+    }
   }
 
   const elements: cytoscape.ElementDefinition[] = [];
   LAYERS.forEach((layer, colIdx) => {
     const list = byLayer.get(layer) || [];
+    const yOffset = ((list.length - 1) * ROW_SPACING) / 2;
     list.forEach((node, rowIdx) => {
       elements.push({
         group: 'nodes',
@@ -75,8 +132,8 @@ function computeLayeredElements(
           color: SENSITIVITY_COLORS[node.sensitivity] || '#475569',
         },
         position: {
-          x: colIdx * 360,
-          y: rowIdx * 54,
+          x: colIdx * COL_SPACING,
+          y: rowIdx * ROW_SPACING - yOffset,
         },
       });
     });
@@ -93,7 +150,12 @@ function computeLayeredElements(
     });
   });
 
-  return { elements, nodeCount: finalNodes.length, edgeCount: finalEdges.length, finalNodes };
+  return {
+    elements,
+    nodeCount: finalNodes.length,
+    edgeCount: finalEdges.length,
+    finalNodes,
+  };
 }
 
 export function LineagePage() {
@@ -102,6 +164,7 @@ export function LineagePage() {
   const [duplicateTo1000, setDuplicateTo1000] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [lastHighlightMs, setLastHighlightMs] = useState<number | null>(null);
+  const [headerXs, setHeaderXs] = useState<number[]>([]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
@@ -112,7 +175,6 @@ export function LineagePage() {
     staleTime: 60_000,
   });
 
-  // Strip any _cN suffix when querying backend /impact for duplicated dev nodes
   const realFocusId = focusId.replace(/_c\d+$/, '');
 
   const {
@@ -130,7 +192,13 @@ export function LineagePage() {
     return computeLayeredElements(graphData.nodes, graphData.edges, duplicateTo1000);
   }, [graphData, duplicateTo1000]);
 
-  const highlightNode = (cy: Core, nodeId: string, animateCenter = false) => {
+  const updateLayerHeaders = (cy: Core) => {
+    const panX = cy.pan().x;
+    const zoom = cy.zoom();
+    setHeaderXs(LAYERS.map((_, colIdx) => panX + colIdx * COL_SPACING * zoom));
+  };
+
+  const highlightNode = (cy: Core, nodeId: string, fitNeighborhood = true) => {
     const t0 = performance.now();
     const target = cy.getElementById(nodeId);
     if (target.empty()) return;
@@ -140,15 +208,20 @@ export function LineagePage() {
     const activeSet = target.union(upstream).union(downstream);
 
     cy.batch(() => {
-      cy.elements().removeClass('highlighted selected-node').addClass('dimmed');
-      activeSet.removeClass('dimmed').addClass('highlighted');
-      target.addClass('selected-node');
+      cy.elements()
+        .removeClass('highlighted selected-node upstream downstream')
+        .addClass('dimmed');
+      upstream.removeClass('dimmed').addClass('highlighted upstream');
+      downstream.removeClass('dimmed').addClass('highlighted downstream');
+      target.removeClass('dimmed').addClass('highlighted selected-node');
     });
 
-    if (animateCenter) {
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (fitNeighborhood) {
+      const reducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
       cy.animate(
-        { center: { eles: target }, zoom: 0.95 },
+        { fit: { eles: activeSet, padding: 60 } },
         { duration: reducedMotion ? 0 : 250 }
       );
     }
@@ -168,34 +241,41 @@ export function LineagePage() {
       hideEdgesOnViewport: true,
       pixelRatio: 1,
       minZoom: 0.12,
-      maxZoom: 2.5,
+      maxZoom: 3.0,
       style: [
         {
           selector: 'node',
           style: {
             'background-color': 'data(color)',
-            width: 24,
-            height: 24,
-            label: 'data(label)',
-            'font-size': 11,
+            width: 14,
+            height: 14,
+            label: '',
+            'font-size': 10,
             'min-zoomed-font-size': 8,
             'text-valign': 'top',
             'text-margin-y': -4,
             color: '#0f172a',
             'text-background-color': '#ffffff',
-            'text-background-opacity': 0.85,
+            'text-background-opacity': 0.9,
             'text-background-padding': '2px',
+          },
+        },
+        {
+          selector: 'node.zoom-labels, node.highlighted, node.selected-node',
+          style: {
+            label: 'data(label)',
           },
         },
         {
           selector: 'edge',
           style: {
-            width: 1.4,
+            width: 1.1,
             'line-color': '#94a3b8',
             'target-arrow-color': '#94a3b8',
             'target-arrow-shape': 'triangle',
-            'curve-style': 'straight',
-            opacity: 0.65,
+            'arrow-scale': 0.7,
+            'curve-style': 'bezier',
+            opacity: 0.25,
           },
         },
         {
@@ -205,43 +285,86 @@ export function LineagePage() {
           },
         },
         {
-          selector: '.highlighted',
+          selector: 'node.upstream',
           style: {
+            'background-color': '#0284c7',
             opacity: 1,
           },
         },
         {
-          selector: 'edge.highlighted',
+          selector: 'edge.upstream',
           style: {
-            'line-color': '#1d4ed8',
-            'target-arrow-color': '#1d4ed8',
-            width: 2.2,
+            'line-color': '#0284c7',
+            'target-arrow-color': '#0284c7',
+            width: 2,
+            opacity: 0.9,
+          },
+        },
+        {
+          selector: 'node.downstream',
+          style: {
+            'background-color': '#d97706',
+            opacity: 1,
+          },
+        },
+        {
+          selector: 'edge.downstream',
+          style: {
+            'line-color': '#d97706',
+            'target-arrow-color': '#d97706',
+            width: 2,
+            opacity: 0.9,
           },
         },
         {
           selector: '.selected-node',
           style: {
-            'border-width': 3,
+            'border-width': 3.5,
             'border-color': '#0f172a',
-            width: 32,
-            height: 32,
+            width: 20,
+            height: 20,
+            opacity: 1,
+            'z-index': 10,
           },
         },
       ],
     });
 
-    cy.fit(undefined, 30);
+    cy.fit(undefined, 40);
+    updateLayerHeaders(cy);
+
+    let labelsVisibleByZoom = cy.zoom() > 1.0;
+    if (labelsVisibleByZoom) {
+      cy.nodes().addClass('zoom-labels');
+    }
+
+    cy.on('pan zoom', () => {
+      updateLayerHeaders(cy);
+      const shouldShow = cy.zoom() > 1.0;
+      if (shouldShow !== labelsVisibleByZoom) {
+        labelsVisibleByZoom = shouldShow;
+        cy.batch(() => {
+          if (shouldShow) {
+            cy.nodes().addClass('zoom-labels');
+          } else {
+            cy.nodes().removeClass('zoom-labels');
+          }
+        });
+      }
+    });
 
     cy.on('tap', 'node', (evt) => {
       const id = evt.target.id();
       setSearchParams({ focus: id });
-      highlightNode(cy, id, false);
+      highlightNode(cy, id, true);
     });
 
     cy.on('tap', (evt) => {
       if (evt.target === cy) {
         cy.batch(() => {
-          cy.elements().removeClass('dimmed highlighted selected-node');
+          cy.elements().removeClass(
+            'dimmed highlighted selected-node upstream downstream'
+          );
         });
         setSearchParams({});
       }
@@ -281,10 +404,10 @@ export function LineagePage() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Dataset Lineage & Impact</h1>
+          <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Dataset Lineage &amp; Impact</h1>
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
             {computed
-              ? `${computed.nodeCount} nodes · ${computed.edgeCount} edges (left-to-right by layer)`
+              ? `${computed.nodeCount} nodes · ${computed.edgeCount} edges (barycenter-ordered across 6 layers)`
               : 'Loading graph...'}
             {lastHighlightMs !== null && ` · Last highlight: ${lastHighlightMs}ms`}
           </p>
@@ -305,7 +428,17 @@ export function LineagePage() {
           <button
             type="button"
             className="btn"
-            onClick={() => cyRef.current?.fit(undefined, 30)}
+            onClick={() => {
+              if (!cyRef.current) return;
+              cyRef.current.batch(() => {
+                cyRef.current!.elements().removeClass(
+                  'dimmed highlighted selected-node upstream downstream'
+                );
+              });
+              setSearchParams({});
+              cyRef.current.fit(undefined, 40);
+              updateLayerHeaders(cyRef.current);
+            }}
           >
             Reset View
           </button>
@@ -330,12 +463,12 @@ export function LineagePage() {
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {/* Search & keyboard-accessible node selector */}
+          {/* Search & keyboard-accessible node selector + Legend */}
           <div className="card" style={{ padding: '0.75rem' }}>
             <label htmlFor="lineage-search" style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: '0.25rem' }}>
-              Search & focus dataset (keyboard accessible)
+              Search &amp; focus dataset (keyboard accessible)
             </label>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
               <input
                 id="lineage-search"
                 type="search"
@@ -362,29 +495,103 @@ export function LineagePage() {
                 ))}
               </select>
             </div>
+
+            <div
+              aria-label="Lineage legend"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0.85rem',
+                fontSize: '0.78rem',
+                color: 'var(--text-muted)',
+                alignItems: 'center',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <span style={{ width: 11, height: 11, borderRadius: '50%', border: '2.5px solid #0f172a', display: 'inline-block' }} />
+                Focused
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#0284c7', display: 'inline-block' }} />
+                Upstream
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#d97706', display: 'inline-block' }} />
+                Downstream
+              </span>
+              <span style={{ color: 'var(--border)' }}>|</span>
+              {Object.entries(SENSITIVITY_COLORS).map(([sens, col]) => (
+                <span key={sens} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: col, display: 'inline-block' }} />
+                  {sens}
+                </span>
+              ))}
+            </div>
           </div>
 
           <div
-            ref={containerRef}
-            data-testid="lineage-canvas"
             style={{
-              height: '560px',
+              height: 'calc(100vh - 260px)',
+              minHeight: '600px',
               background: '#ffffff',
               border: '1px solid var(--border)',
               borderRadius: 'var(--radius)',
               position: 'relative',
+              overflow: 'hidden',
             }}
           >
-            {isLoading && (
-              <div style={{ padding: '2rem', textAlign: 'center' }}>
-                Loading 300-node lineage canvas...
-              </div>
-            )}
+            {/* Layer column headers synchronized with Cytoscape pan/zoom */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 28,
+                background: 'rgba(248, 250, 252, 0.92)',
+                borderBottom: '1px solid var(--border)',
+                zIndex: 5,
+                pointerEvents: 'none',
+              }}
+            >
+              {LAYERS.map((layer, idx) => (
+                <span
+                  key={layer}
+                  style={{
+                    position: 'absolute',
+                    left: headerXs[idx] ?? idx * 140 + 40,
+                    top: 5,
+                    transform: 'translateX(-50%)',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    color: 'var(--text-muted)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {layer}
+                </span>
+              ))}
+            </div>
+
+            <div
+              ref={containerRef}
+              data-testid="lineage-canvas"
+              style={{ width: '100%', height: '100%' }}
+            >
+              {isLoading && (
+                <div style={{ padding: '3rem', textAlign: 'center' }}>
+                  Loading 300-node lineage canvas...
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         <aside className="card" aria-label="Dataset details and downstream impact">
-          <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>Impact & Details</h2>
+          <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>Impact &amp; Details</h2>
           {!realFocusId && (
             <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               Click any node on the canvas or select one from the dropdown to inspect upstream/downstream lineage and active access grants.

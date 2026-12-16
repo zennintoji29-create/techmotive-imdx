@@ -1,0 +1,8 @@
+{
+  "name": "imdx-data-access-console",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "demo:reset": "docker compose down -v && docker compose up --build -d"
+  }
+}

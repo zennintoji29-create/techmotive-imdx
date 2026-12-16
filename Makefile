@@ -1,4 +1,4 @@
-.PHONY: run seed test down logs
+.PHONY: run seed test down demo-reset logs
 
 run:
 	docker compose up --build
@@ -13,6 +13,10 @@ test:
 
 down:
 	docker compose down -v
+
+demo-reset:
+	docker compose down -v
+	docker compose up --build -d
 
 logs:
 	docker compose logs -f
