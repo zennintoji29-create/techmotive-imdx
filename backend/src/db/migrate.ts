@@ -9,6 +9,8 @@ export async function runMigrations() {
 
   const client = await adminPool.connect();
   try {
+    // Serialize concurrent migrations across processes (e.g. API startup + test runner)
+    await client.query('SELECT pg_advisory_lock(847291)');
     await client.query(sql);
 
     // Create restricted app role if it does not exist and lock down audit_events grants
@@ -44,6 +46,7 @@ export async function runMigrations() {
 
     console.log('Migrations applied and restricted DB role configured.');
   } finally {
+    await client.query('SELECT pg_advisory_unlock(847291)').catch(() => {});
     client.release();
   }
 }

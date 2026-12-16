@@ -30,6 +30,7 @@ export async function runSeed() {
 
   const client = await adminPool.connect();
   try {
+    await client.query('SELECT pg_advisory_lock(847292)');
     await client.query('BEGIN');
 
     // Seed 5 fake users: 2 consumers, 2 owners (same team: alice & bob), 1 auditor
@@ -203,6 +204,7 @@ export async function runSeed() {
     await client.query('ROLLBACK');
     throw err;
   } finally {
+    await client.query('SELECT pg_advisory_unlock(847292)').catch(() => {});
     client.release();
   }
 }

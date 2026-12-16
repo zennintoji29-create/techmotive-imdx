@@ -54,6 +54,8 @@ test('SSE 30s offline disconnect, Last-Event-ID replay & resync', async ({
 
     // 2. Simulate ~30s network disconnect via Playwright setOffline(true)
     await c1Context.setOffline(true);
+    const banner = c1Page.locator('text=/Live updates disconnected/');
+    await expect(banner).toBeVisible({ timeout: 5_000 });
 
     // Approve the request server-side as Alice while consumer1 is offline
     const aliceLogin = await fetch(`${API_URL}/auth/login`, {
@@ -86,6 +88,7 @@ test('SSE 30s offline disconnect, Last-Event-ID replay & resync', async ({
     // 3. Reconnect network -> SSE reconnects with Last-Event-ID & updates UI without refresh
     await c1Context.setOffline(false);
     await expect(card.locator('.badge-approved')).toBeVisible({ timeout: 10_000 });
+    await expect(banner).toBeHidden({ timeout: 5_000 });
 
     // 4. Verify Last-Event-ID replay from /events endpoint returns audit_event with monotonic id
     const c1Token = await c1Page.evaluate(() => localStorage.getItem('imdx_token'));

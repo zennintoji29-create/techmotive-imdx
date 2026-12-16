@@ -253,6 +253,8 @@ async function executeTransition(params: {
   });
 }
 
+const idempotencyCache = new Map<string, { statusCode: number; body: unknown; expiresAt: number }>();
+
 export async function requestRoutes(app: FastifyInstance) {
   // Create a new access request (consumer only)
   app.post(
@@ -263,6 +265,18 @@ export async function requestRoutes(app: FastifyInstance) {
         request.body
       );
       const user = request.user!;
+      const rawKey = request.headers['idempotency-key'];
+      const idempKey =
+        typeof rawKey === 'string' && rawKey.trim().length > 0
+          ? `${user.id}:${dataset_id}:${rawKey.trim()}`
+          : null;
+
+      if (idempKey) {
+        const cached = idempotencyCache.get(idempKey);
+        if (cached && cached.expiresAt > Date.now()) {
+          return reply.status(cached.statusCode).send(cached.body);
+        }
+      }
 
       const result = await withTransaction(async (client) => {
         const { rows: dsRows } = await client.query(
@@ -315,7 +329,15 @@ export async function requestRoutes(app: FastifyInstance) {
       });
 
       publishAuditEvent(result.auditEvent);
-      return reply.status(201).send({ request: result.created });
+      const responseBody = { request: result.created };
+      if (idempKey) {
+        idempotencyCache.set(idempKey, {
+          statusCode: 201,
+          body: responseBody,
+          expiresAt: Date.now() + 5 * 60_000,
+        });
+      }
+      return reply.status(201).send(responseBody);
     }
   );
 

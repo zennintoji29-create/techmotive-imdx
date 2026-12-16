@@ -14,7 +14,20 @@ import { impactRoutes } from './routes/impact';
 import { eventRoutes } from './routes/events';
 
 export async function buildApp() {
-  const app = Fastify({ logger: true });
+  const app = Fastify({
+    logger: {
+      serializers: {
+        req(request) {
+          return {
+            method: request.method,
+            url: request.url.replace(/([?&]token=)[^&]+/gi, '$1[REDACTED]'),
+            host: request.headers.host,
+            remoteAddress: request.ip,
+          };
+        },
+      },
+    },
+  });
 
   await app.register(helmet, {
     contentSecurityPolicy: false,

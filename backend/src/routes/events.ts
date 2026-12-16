@@ -106,7 +106,7 @@ export async function eventRoutes(app: FastifyInstance) {
       eventBus.on('audit_event', onAuditEvent);
 
       const heartbeat = setInterval(() => {
-        reply.raw.write(': heartbeat\n\n');
+        reply.raw.write(': heartbeat\n\nevent: heartbeat\ndata: {}\n\n');
       }, HEARTBEAT_MS);
 
       request.raw.on('close', () => {

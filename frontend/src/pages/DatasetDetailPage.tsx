@@ -1,19 +1,26 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../api/client';
 import { Dataset } from '../api/types';
 import { useAuth } from '../context/AuthContext';
+import { useSse } from '../context/SseContext';
 
 export function DatasetDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { announce } = useSse();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [purpose, setPurpose] = useState('');
   const [days, setDays] = useState('14');
   const [touched, setTouched] = useState(false);
+  const idempotencyKeyRef = useRef<string>(
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random()}`
+  );
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['dataset', id],
@@ -30,6 +37,9 @@ export function DatasetDetailPage() {
     mutationFn: () =>
       apiFetch('/requests', {
         method: 'POST',
+        headers: {
+          'Idempotency-Key': idempotencyKeyRef.current,
+        },
         body: JSON.stringify({
           dataset_id: id,
           purpose: trimmedPurpose,
@@ -37,6 +47,7 @@ export function DatasetDetailPage() {
         }),
       }),
     onSuccess: () => {
+      announce(`Access request submitted for ${data?.dataset.name || id}.`);
       queryClient.invalidateQueries({ queryKey: ['requests'] });
       navigate('/my-requests');
     },
@@ -44,6 +55,7 @@ export function DatasetDetailPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (mutation.isPending) return;
     setTouched(true);
     if (!purposeValid || !daysValid) return;
     mutation.mutate();

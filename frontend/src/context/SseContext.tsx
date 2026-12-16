@@ -13,12 +13,16 @@ import { useAuth } from './AuthContext';
 interface SseContextValue {
   status: 'connected' | 'reconnecting' | 'disconnected';
   announcement: string;
+  announce: (msg: string) => void;
 }
 
 const SseContext = createContext<SseContextValue>({
   status: 'disconnected',
   announcement: '',
+  announce: () => {},
 });
+
+const WATCHDOG_TIMEOUT_MS = 35_000;
 
 export function SseProvider({ children }: { children: React.ReactNode }) {
   const { token, user } = useAuth();
@@ -37,10 +41,22 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
 
     let es: EventSource | null = null;
     let reconnectTimer: number | null = null;
+    let watchdogTimer: number | null = null;
     let closed = false;
+    let lastActivityAt = Date.now();
+
+    const resetWatchdog = () => {
+      lastActivityAt = Date.now();
+    };
 
     const connect = () => {
       if (closed) return;
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      es?.close();
+
       const params = new URLSearchParams({ token });
       if (lastEventIdRef.current) {
         params.set('lastEventId', lastEventIdRef.current);
@@ -48,14 +64,23 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
 
       es = new EventSource(`${API_URL}/events?${params.toString()}`);
 
-      es.onopen = () => {
-        setStatus('connected');
-        // Refetch truth on reconnect
-        queryClient.invalidateQueries({ queryKey: ['requests'] });
-        queryClient.invalidateQueries({ queryKey: ['audit'] });
+      es.onopen = async () => {
+        resetWatchdog();
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['requests'] }),
+          queryClient.invalidateQueries({ queryKey: ['audit'] }),
+        ]);
+        if (!closed && navigator.onLine !== false) {
+          setStatus('connected');
+        }
       };
 
+      es.addEventListener('heartbeat', () => {
+        resetWatchdog();
+      });
+
       es.addEventListener('audit_event', (ev) => {
+        resetWatchdog();
         const msg = ev as MessageEvent;
         if (msg.lastEventId) {
           lastEventIdRef.current = msg.lastEventId;
@@ -84,6 +109,7 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
       });
 
       es.addEventListener('resync', () => {
+        resetWatchdog();
         queryClient.invalidateQueries({ queryKey: ['requests'] });
         queryClient.invalidateQueries({ queryKey: ['audit'] });
         queryClient.invalidateQueries({ queryKey: ['impact'] });
@@ -92,23 +118,51 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
       es.onerror = () => {
         setStatus('reconnecting');
         es?.close();
-        if (!closed) {
+        if (!closed && navigator.onLine !== false) {
           reconnectTimer = window.setTimeout(connect, 2500);
         }
       };
     };
 
+    const handleOffline = () => {
+      setStatus('reconnecting');
+      es?.close();
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    };
+
+    const handleOnline = () => {
+      setStatus('reconnecting');
+      connect();
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+
+    watchdogTimer = window.setInterval(() => {
+      if (closed || navigator.onLine === false) return;
+      if (Date.now() - lastActivityAt > WATCHDOG_TIMEOUT_MS) {
+        setStatus('reconnecting');
+        connect();
+      }
+    }, 5000);
+
     connect();
 
     return () => {
       closed = true;
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
       if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+      if (watchdogTimer !== null) clearInterval(watchdogTimer);
       es?.close();
     };
   }, [token, user, queryClient]);
 
   return (
-    <SseContext.Provider value={{ status, announcement }}>
+    <SseContext.Provider value={{ status, announcement, announce: setAnnouncement }}>
       {children}
       {/* Accessible polite live region announcing status updates */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">

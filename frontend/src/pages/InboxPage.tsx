@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch } from '../api/client';
 import { AccessRequest, BulkItemResult } from '../api/types';
+import { useSse } from '../context/SseContext';
 
 function formatRelativeTime(iso: string | null): string {
   if (!iso) return 'just now';
@@ -14,6 +15,7 @@ function formatRelativeTime(iso: string | null): string {
 
 export function InboxPage() {
   const queryClient = useQueryClient();
+  const { announce } = useSse();
   const [tab, setTab] = useState<'pending' | 'approved'>('pending');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [capWarning, setCapWarning] = useState('');
@@ -145,7 +147,9 @@ export function InboxPage() {
     setSelectedIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
       if (prev.length >= 50) {
-        setCapWarning('Maximum 50 requests can be selected for a bulk action.');
+        const msg = 'Maximum 50 requests per batch.';
+        setCapWarning(msg);
+        announce(msg);
         return prev;
       }
       return [...prev, id];
