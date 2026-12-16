@@ -6,7 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { API_URL } from '../api/client';
+import { API_URL, apiFetch } from '../api/client';
 import { AuditEvent } from '../api/types';
 import { useAuth } from './AuthContext';
 
@@ -49,7 +49,7 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
       lastActivityAt = Date.now();
     };
 
-    const connect = () => {
+    const connect = async () => {
       if (closed) return;
       if (reconnectTimer !== null) {
         clearTimeout(reconnectTimer);
@@ -57,7 +57,22 @@ export function SseProvider({ children }: { children: React.ReactNode }) {
       }
       es?.close();
 
-      const params = new URLSearchParams({ token });
+      let ticket = '';
+      try {
+        const res = await apiFetch<{ ticket: string }>('/events/ticket', {
+          method: 'POST',
+        });
+        ticket = res.ticket;
+      } catch {
+        setStatus('reconnecting');
+        if (!closed && navigator.onLine !== false) {
+          reconnectTimer = window.setTimeout(connect, 2500);
+        }
+        return;
+      }
+
+      if (closed) return;
+      const params = new URLSearchParams({ ticket });
       if (lastEventIdRef.current) {
         params.set('lastEventId', lastEventIdRef.current);
       }

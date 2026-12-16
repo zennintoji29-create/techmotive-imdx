@@ -60,9 +60,9 @@ describe('IMDX Backend API', () => {
 
   it('returns 401 SESSION_EXPIRED on expired JWT', async () => {
     const expiredToken = jwt.sign(
-      { id: 1, username: 'consumer1', name: 'Maya Lin', role: 'consumer', team_member: null },
+      { id: 1 },
       config.jwtSecret,
-      { expiresIn: -10 }
+      { algorithm: 'HS256', issuer: 'imdx-console', audience: 'imdx-api', expiresIn: -10 }
     );
     const res = await app.inject({
       method: 'GET',

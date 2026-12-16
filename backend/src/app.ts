@@ -15,12 +15,16 @@ import { eventRoutes } from './routes/events';
 
 export async function buildApp() {
   const app = Fastify({
+    bodyLimit: 262144,
     logger: {
       serializers: {
         req(request) {
           return {
             method: request.method,
-            url: request.url.replace(/([?&]token=)[^&]+/gi, '$1[REDACTED]'),
+            url: request.url.replace(
+              /([?&](?:token|ticket)=)[^&]+/gi,
+              '$1[REDACTED]'
+            ),
             host: request.headers.host,
             remoteAddress: request.ip,
           };

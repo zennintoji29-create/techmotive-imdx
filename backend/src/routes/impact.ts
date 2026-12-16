@@ -1,4 +1,5 @@
 import { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { pool } from '../db/pool';
 import { AppError } from '../errors';
 import { authenticate } from '../middleware/auth';
@@ -38,44 +39,46 @@ export async function impactRoutes(app: FastifyInstance) {
     '/datasets/:id/impact',
     { preHandler: [authenticate] },
     async (request) => {
-      const { id } = request.params as { id: string };
+      const { id } = z
+        .object({
+          id: z
+            .string()
+            .min(1)
+            .max(64)
+            .regex(/^[a-zA-Z0-9_-]+$/),
+        })
+        .parse(request.params);
 
-      // Query 1: Verify target dataset exists
-      const { rows: rootRows } = await pool.query(
-        `SELECT id, name, layer, sensitivity, owner_team
-         FROM datasets WHERE id = $1`,
+      // Query 1: Combined root lookup + single recursive CTE for transitive downstream datasets.
+      // min_depth = 0 is the target dataset itself (empty result => 404).
+      // UNION deduplicates visited nodes and prevents infinite cycles, paired with depth < 20 guard.
+      const { rows: allNodes } = await pool.query(
+        `WITH RECURSIVE downstream AS (
+           SELECT id, name, layer, sensitivity, owner_team, 0 AS depth
+           FROM datasets WHERE id = $1
+           UNION
+           SELECT ds.id, ds.name, ds.layer, ds.sensitivity, ds.owner_team, d.depth + 1 AS depth
+           FROM lineage_edges le
+           INNER JOIN downstream d ON le.source_id = d.id
+           INNER JOIN datasets ds ON ds.id = le.target_id
+           WHERE d.depth < 20 AND ds.id <> $1
+         )
+         SELECT id, name, layer, sensitivity, owner_team, MIN(depth) AS min_depth
+         FROM downstream
+         GROUP BY id, name, layer, sensitivity, owner_team
+         ORDER BY min_depth ASC, id ASC`,
         [id]
       );
-      if (rootRows.length === 0) {
+
+      if (allNodes.length === 0) {
         throw new AppError(404, 'NOT_FOUND', 'Dataset not found.');
       }
 
-      // Query 2: Single recursive CTE for transitive downstream datasets.
-      // UNION (not UNION ALL) deduplicates visited nodes and prevents infinite cycles,
-      // paired with an explicit depth < 20 guard.
-      const { rows: downstreamRows } = await pool.query(
-        `WITH RECURSIVE downstream AS (
-           SELECT le.target_id AS id, 1 AS depth
-           FROM lineage_edges le
-           WHERE le.source_id = $1
-           UNION
-           SELECT le.target_id AS id, d.depth + 1 AS depth
-           FROM lineage_edges le
-           INNER JOIN downstream d ON le.source_id = d.id
-           WHERE d.depth < 20 AND le.target_id <> $1
-         )
-         SELECT ds.id, ds.name, ds.layer, ds.sensitivity, ds.owner_team,
-                MIN(d.depth) AS min_depth
-         FROM downstream d
-         JOIN datasets ds ON ds.id = d.id
-         GROUP BY ds.id, ds.name, ds.layer, ds.sensitivity, ds.owner_team
-         ORDER BY min_depth ASC, ds.id ASC`,
-        [id]
-      );
+      const rootDataset = allNodes.find((r) => Number(r.min_depth) === 0)!;
+      const downstreamRows = allNodes.filter((r) => Number(r.min_depth) > 0);
+      const impactedIds = allNodes.map((r) => r.id);
 
-      const impactedIds = [id, ...downstreamRows.map((r) => r.id)];
-
-      // Query 3: Single join for all active approved requests on root + downstream datasets
+      // Query 2: Single join for all active approved requests on root + downstream datasets
       const { rows: activeRequests } = await pool.query(
         `SELECT ar.id, ar.dataset_id, d.name AS dataset_name, d.sensitivity AS dataset_sensitivity,
                 ar.requester_id, u.name AS requester_name,
@@ -91,7 +94,13 @@ export async function impactRoutes(app: FastifyInstance) {
       );
 
       return {
-        dataset: rootRows[0],
+        dataset: {
+          id: rootDataset.id,
+          name: rootDataset.name,
+          layer: rootDataset.layer,
+          sensitivity: rootDataset.sensitivity,
+          owner_team: rootDataset.owner_team,
+        },
         downstream: downstreamRows,
         active_requests: activeRequests,
       };

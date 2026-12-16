@@ -7,24 +7,38 @@ import { authenticate, AuthUser, requireRole } from '../middleware/auth';
 import { AuditEventPayload, publishAuditEvent } from '../services/events';
 import { expireOverdueRequests } from '../services/expiry';
 
-const createRequestSchema = z.object({
-  dataset_id: z.string().min(1),
-  purpose: z.string().trim().min(20, 'Purpose must be at least 20 characters.'),
-  days: z.coerce.number().int().min(1).max(90),
-});
+const createRequestSchema = z
+  .object({
+    dataset_id: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Invalid dataset_id format.'),
+    purpose: z
+      .string()
+      .trim()
+      .min(20, 'Purpose must be at least 20 characters.')
+      .max(2000, 'Purpose must be at most 2000 characters.'),
+    days: z.coerce.number().int().min(1).max(90),
+  })
+  .strict();
 
-const singleTransitionSchema = z.object({
-  action: z.enum(['approve', 'deny', 'revoke']),
-  reason: z.string().trim().min(1, 'Reason is required.').optional(),
-  granted_days: z.coerce.number().int().min(1).max(90).optional(),
-});
+const singleTransitionSchema = z
+  .object({
+    action: z.enum(['approve', 'deny', 'revoke']),
+    reason: z.string().trim().min(1, 'Reason is required.').max(1000).optional(),
+    granted_days: z.coerce.number().int().min(1).max(90).optional(),
+  })
+  .strict();
 
-const bulkSchema = z.object({
-  ids: z.array(z.coerce.number().int().positive()).min(1).max(50),
-  action: z.enum(['approve', 'deny']),
-  reason: z.string().trim().min(1, 'Reason is required for bulk actions.'),
-  granted_days: z.coerce.number().int().min(1).max(90).optional(),
-});
+const bulkSchema = z
+  .object({
+    ids: z.array(z.coerce.number().int().positive()).min(1).max(50),
+    action: z.enum(['approve', 'deny']),
+    reason: z.string().trim().min(1, 'Reason is required for bulk actions.').max(1000),
+    granted_days: z.coerce.number().int().min(1).max(90).optional(),
+  })
+  .strict();
 
 type ActionType = 'approve' | 'deny' | 'revoke';
 

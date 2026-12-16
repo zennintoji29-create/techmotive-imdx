@@ -32,6 +32,7 @@
 
 ## Q4: SSE 30s Disconnect, `Last-Event-ID` Replay & `resync`
 - **Design**:
+  - Instead of passing a JWT in the `EventSource` query string, `SseContext.tsx` calls `POST /events/ticket` (authenticated via `Authorization: Bearer`) to obtain a 30s single-use random hex ticket, then connects to `GET /events?ticket=...`. Fastify's request logger also redacts `token=` and `ticket=` query parameters.
   - Every `audit_events` row has a monotonically increasing `BIGSERIAL` `id`, which is sent as the SSE `id:` field (`backend/src/routes/events.ts`).
   - On disconnect, `SseContext.tsx` transitions to `reconnecting` (showing a subtle top banner) and reconnects after 2.5s passing `lastEventId`.
   - On reconnect, `/events` checks `SELECT COUNT(*) FROM audit_events WHERE id > $1`. If the gap is `<= 200`, it replays the missed events filtered by the user's role/ownership. If the gap exceeds `200`, it emits `event: resync`, prompting the client to invalidate TanStack Query caches (`requests`, `audit`, `impact`) and refetch ground truth.

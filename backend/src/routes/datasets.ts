@@ -82,7 +82,15 @@ export async function datasetRoutes(app: FastifyInstance) {
     '/datasets/:id',
     { preHandler: [authenticate] },
     async (request) => {
-      const { id } = request.params as { id: string };
+      const { id } = z
+        .object({
+          id: z
+            .string()
+            .min(1)
+            .max(64)
+            .regex(/^[a-zA-Z0-9_-]+$/),
+        })
+        .parse(request.params);
       const { rows } = await pool.query(
         `SELECT d.id, d.name, d.layer, d.sensitivity, d.owner_team, d.description, d.row_count_approx, d.last_updated,
                 (SELECT COUNT(*)::int FROM lineage_edges WHERE target_id = d.id) AS upstream_count,

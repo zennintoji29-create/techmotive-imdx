@@ -38,3 +38,21 @@ PHASE 2 (v0.2) - Wiring and flow completeness
   - Backend tests: 8/8 PASS
   - Playwright E2E: 4/4 PASS (31.7s; phase2-flows.spec.ts, conflict.spec.ts, lineage-perf.spec.ts, sse-reconnect.spec.ts)
 - Still open: Proceed to Phase 3 security hardening.
+
+--------------------------------------------------------------------------------
+PHASE 3 (v0.3) - Security hardening and audit-log verification
+- What was hardened/verified:
+  - SSE auth: replaced query-string JWT with short-lived (30s) single-use tickets via POST /events/ticket -> GET /events?ticket=...; Fastify req logger redacts ?token= and ?ticket=.
+  - JWT & Authn: HS256 algorithm pinned, iss/aud verified, constant-time bcrypt compare with dummy hash, per-IP+username login rate limit, DB user/role re-checked on every authenticated request.
+  - Input & Transport: strict zod schemas (.strict() blocking mass assignment), 256KB bodyLimit, max lengths on purpose/reason, regex ID validation on /datasets/:id & /impact.
+  - Audit & Concurrency: added backend/tests/security.test.ts proving transaction rollback atomicity, imdx_app least privilege (no DROP/ALTER/CREATE/session_replication_role), 50x race iterations, and expiry-vs-revoke race.
+  - npm audit: backend has 1 high (zod <4.6.6, breaking major v4 upgrade); frontend has 1 moderate + 1 high (react-router-dom <7.18.8, breaking major v7 upgrade) — left at v3/v6 to avoid breaking changes.
+- Files changed:
+  - backend/src/middleware/auth.ts, backend/src/routes/auth.ts, backend/src/routes/events.ts, backend/src/routes/requests.ts, backend/src/routes/datasets.ts, backend/src/routes/impact.ts, backend/src/app.ts
+  - backend/tests/api.test.ts, backend/tests/security.test.ts
+  - frontend/src/context/SseContext.tsx, e2e/tests/sse-reconnect.spec.ts, decisions.md
+- Verification (real runs):
+  - Clean stack: docker compose down -v && docker compose up --build -d -> /health 200 ok
+  - Backend tests: 14/14 PASS (api.test.ts + security.test.ts)
+  - Playwright E2E: 4/4 PASS (31.9s)
+- Still open: Proceed to Phase 4 edge cases.

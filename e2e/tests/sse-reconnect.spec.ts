@@ -90,11 +90,23 @@ test('SSE 30s offline disconnect, Last-Event-ID replay & resync', async ({
     await expect(card.locator('.badge-approved')).toBeVisible({ timeout: 10_000 });
     await expect(banner).toBeHidden({ timeout: 5_000 });
 
-    // 4. Verify Last-Event-ID replay from /events endpoint returns audit_event with monotonic id
+    // 4. Verify Last-Event-ID replay from /events endpoint using single-use ticket
     const c1Token = await c1Page.evaluate(() => localStorage.getItem('imdx_token'));
+    const auditRes = await fetch(`${API_URL}/audit?limit=1`, {
+      headers: { Authorization: `Bearer ${c1Token}` },
+    });
+    const latestId = Number((await auditRes.json()).items?.[0]?.id || 0);
+    const replayFrom = Math.max(0, latestId - 5);
+
+    const ticketRes = await fetch(`${API_URL}/events/ticket`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${c1Token}` },
+    });
+    expect(ticketRes.status).toBe(200);
+    const { ticket } = (await ticketRes.json()) as { ticket: string };
     const sseController = new AbortController();
     const sseRes = await fetch(
-      `${API_URL}/events?token=${encodeURIComponent(c1Token || '')}&lastEventId=0`,
+      `${API_URL}/events?ticket=${encodeURIComponent(ticket)}&lastEventId=${replayFrom}`,
       { signal: sseController.signal }
     );
     expect(sseRes.status).toBe(200);

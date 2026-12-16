@@ -1,6 +1,7 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { config } from '../config';
+import { pool } from '../db/pool';
 import { AppError } from '../errors';
 
 export type UserRole = 'consumer' | 'owner' | 'auditor';
@@ -19,16 +20,18 @@ declare module 'fastify' {
   }
 }
 
-export function verifyToken(token: string): AuthUser {
+export function verifyToken(token: string): { id: number } {
   try {
-    const decoded = jwt.verify(token, config.jwtSecret) as AuthUser;
-    return {
-      id: decoded.id,
-      username: decoded.username,
-      name: decoded.name,
-      role: decoded.role,
-      team_member: decoded.team_member ?? null,
-    };
+    const decoded = jwt.verify(token, config.jwtSecret, {
+      algorithms: ['HS256'],
+      issuer: 'imdx-console',
+      audience: 'imdx-api',
+    }) as { id?: number; sub?: string };
+    const id = Number(decoded.id ?? decoded.sub);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Invalid token subject.');
+    }
+    return { id };
   } catch (err) {
     if (err instanceof jwt.TokenExpiredError) {
       throw new AppError(
@@ -37,6 +40,7 @@ export function verifyToken(token: string): AuthUser {
         'Your session has expired. Please sign in again.'
       );
     }
+    if (err instanceof AppError) throw err;
     throw new AppError(401, 'UNAUTHORIZED', 'Invalid or missing token.');
   }
 }
@@ -46,22 +50,34 @@ export async function authenticate(
   _reply: FastifyReply
 ) {
   const authHeader = request.headers.authorization;
-  let token: string | undefined;
-
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.slice(7).trim();
-  } else if (
-    typeof (request.query as Record<string, unknown>)?.token === 'string'
-  ) {
-    // EventSource cannot set Authorization headers, so SSE accepts ?token=
-    token = (request.query as Record<string, string>).token;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
   }
 
+  const token = authHeader.slice(7).trim();
   if (!token) {
     throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
   }
 
-  request.user = verifyToken(token);
+  const { id } = verifyToken(token);
+
+  // Re-check user & role from DB on each request so role/account changes take effect immediately
+  const { rows } = await pool.query(
+    `SELECT id, username, name, role, team_member FROM users WHERE id = $1`,
+    [id]
+  );
+  if (rows.length === 0) {
+    throw new AppError(401, 'UNAUTHORIZED', 'User account no longer active.');
+  }
+
+  const row = rows[0];
+  request.user = {
+    id: row.id,
+    username: row.username,
+    name: row.name,
+    role: row.role,
+    team_member: row.team_member ?? null,
+  };
 }
 
 export function requireRole(...roles: UserRole[]) {
