@@ -77,3 +77,13 @@ PHASE 4 (v0.4) - Edge cases, boundaries, concurrency & catch-up
   - Backend tests: 19/19 PASS twice in a row (api.test.ts + security.test.ts + edge-cases.test.ts)
   - Playwright E2E: 4/4 PASS (32.1s)
 - Still open: Proceed to Phase 5 gap review and clean-clone verification.
+
+--------------------------------------------------------------------------------
+PHASE 5 (v0.5) - Gap review & clean-clone verification (stable-before-ui)
+- What was reviewed/updated:
+  - Updated README.md with ASCII architecture diagram, `make demo` and `DAY_SECONDS=5` instructions, and verified requirements/stand-ins tables.
+  - Updated decisions.md Q3 with latest measured perf numbers (300n: 55.6 fps / 5.2 ms; 1000n: 51.6 fps / 10.8 ms) and Q4 with single-use SSE tickets.
+  - Verified clean-clone startup from scratch (300 datasets, 573 edges, 5 logins, /health 200 ok).
+- Files changed: README.md, decisions.md, VERSION.txt
+- Tags created: v0.5, stable-before-ui
+- Still open: Proceed to Phase 6 ui-ux-pro-max UI/UX redesign.

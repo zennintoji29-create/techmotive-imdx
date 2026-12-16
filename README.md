@@ -1,6 +1,19 @@
 # IMDX Data Access Console
 
-End-to-end internal data access governance console with role-based access control, atomic concurrency-safe approvals, immutable PostgreSQL audit logging, Server-Sent Events (SSE) live updates, transitive lineage & impact analysis, and an interactive Cytoscape.js lineage explorer.
+End-to-end internal data access governance console with role-based access control, atomic concurrency-safe approvals, immutable PostgreSQL audit logging, Server-Sent Events (SSE) live updates via single-use tickets, transitive lineage & impact analysis, and an interactive Cytoscape.js lineage explorer.
+
+## Architecture
+
+```
++--------------------+     HTTP / SSE (?ticket=)     +-------------------------+     pg (imdx_app)     +-------------------+
+|  React + Vite SPA  | <---------------------------> |  Fastify API (Node 22)  | <-----------------> |  PostgreSQL 16    |
+|  (Nginx :5173)     |   Bearer JWT + TanStack Query |  (:3001)                |   admin on boot     |  (:5432)          |
++--------------------+                               |  - Expiry Worker        |   (imdx_admin)      |  - 300 datasets   |
+                                                     |  - LISTEN / EventBus    |                     |  - 573 edges      |
+                                                     +-------------------------+                     |  - append-only    |
+                                                                                                     |    audit_events   |
+                                                                                                     +-------------------+
+```
 
 ## Quick Start (Docker Compose)
 
