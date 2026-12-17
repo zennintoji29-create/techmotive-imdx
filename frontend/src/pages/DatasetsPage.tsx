@@ -6,6 +6,8 @@ import { apiFetch } from '../api/client';
 import { Dataset, Sensitivity } from '../api/types';
 import { SensitivityBadge } from '../components/Badge';
 import { PageHeader } from '../components/PageHeader';
+import { SpotlightCard } from '../components/reactbits/SpotlightCard';
+import { CountUp } from '../components/reactbits/CountUp';
 
 const PAGE_SIZE = 18;
 
@@ -50,16 +52,16 @@ export function DatasetsPage() {
       />
 
       <div className="kpi-grid" aria-label="Catalog summary">
-        <div className="kpi-card">
+        <SpotlightCard className="kpi-card">
           <div style={{ fontSize: '0.8rem', color: 'var(--color-muted-fg)' }}>Matching Datasets</div>
           <div className="tabular-nums" style={{ fontSize: '1.55rem', fontWeight: 700, marginTop: '0.2rem' }}>
-            {data?.total ?? 300}
+            <CountUp to={data?.total ?? 300} />
           </div>
           <div style={{ fontSize: '0.76rem', color: 'var(--color-success)', marginTop: '0.15rem' }}>
             6 layers · 573 lineage edges
           </div>
-        </div>
-        <div className="kpi-card">
+        </SpotlightCard>
+        <SpotlightCard className="kpi-card">
           <div style={{ fontSize: '0.8rem', color: 'var(--color-muted-fg)' }}>Active Filter</div>
           <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: '0.2rem' }}>
             {sensitivity ? sensitivity.toUpperCase() : 'ALL LEVELS'}
@@ -67,8 +69,8 @@ export function DatasetsPage() {
           <div style={{ fontSize: '0.76rem', color: 'var(--color-muted-fg)', marginTop: '0.15rem' }}>
             {approvableOnly ? 'Approvable now only' : 'All owner teams'}
           </div>
-        </div>
-        <div className="kpi-card">
+        </SpotlightCard>
+        <SpotlightCard className="kpi-card">
           <div style={{ fontSize: '0.8rem', color: 'var(--color-muted-fg)' }}>Page Window</div>
           <div className="tabular-nums" style={{ fontSize: '1.55rem', fontWeight: 700, marginTop: '0.2rem' }}>
             {data ? `${page + 1} / ${Math.max(1, Math.ceil(data.total / PAGE_SIZE))}` : '1 / 15'}
@@ -76,7 +78,7 @@ export function DatasetsPage() {
           <div style={{ fontSize: '0.76rem', color: 'var(--color-muted-fg)', marginTop: '0.15rem' }}>
             20 rows per page
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       <div

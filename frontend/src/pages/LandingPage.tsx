@@ -15,6 +15,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { BlurText } from '../components/reactbits/BlurText';
+import { SpotlightCard } from '../components/reactbits/SpotlightCard';
+import { AnimatedContent } from '../components/reactbits/AnimatedContent';
+import { CountUp } from '../components/reactbits/CountUp';
 
 const LAYERS = ['source', 'raw', 'clean', 'joined', 'mart', 'export'];
 
@@ -80,8 +84,10 @@ export function LandingPage() {
           </div>
 
           <h1>
-            Govern Data Access{' '}
-            <span className="landing-hero-gradient">That Actually Scales.</span>
+            <BlurText text="Govern Data Access" />{' '}
+            <span className="landing-hero-gradient">
+              <BlurText text="That Actually Scales." delayMs={65} />
+            </span>
           </h1>
           <p
             style={{
@@ -106,6 +112,7 @@ export function LandingPage() {
             </a>
           </div>
 
+          <AnimatedContent delayMs={120}>
           <div className="landing-preview" aria-label="Console preview">
             <div className="landing-preview-shell">
               <div className="landing-preview-sidebar" aria-hidden="true">
@@ -151,21 +158,27 @@ export function LandingPage() {
                 </div>
 
                 <div className="landing-preview-grid" style={{ padding: 0, marginBottom: '0.9rem' }}>
-                  <div className="card" style={{ padding: '0.75rem' }}>
+                  <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
                     <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Total Datasets</div>
-                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>300</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                      <CountUp to={300} />
+                    </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>6 layers · 573 edges</div>
-                  </div>
-                  <div className="card" style={{ padding: '0.75rem' }}>
+                  </SpotlightCard>
+                  <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
                     <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Race Protection</div>
-                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>409</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                      <CountUp to={409} />
+                    </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--color-muted-fg)' }}>Atomic conditional UPDATE</div>
-                  </div>
-                  <div className="card" style={{ padding: '0.75rem' }}>
+                  </SpotlightCard>
+                  <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
                     <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Audit Integrity</div>
-                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>100%</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                      <CountUp to={100} suffix="%" />
+                    </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>Append-only triggers</div>
-                  </div>
+                  </SpotlightCard>
                 </div>
 
                 <div className="card" style={{ padding: '0.85rem' }}>
@@ -197,6 +210,7 @@ export function LandingPage() {
               </div>
             </div>
           </div>
+          </AnimatedContent>
         </section>
 
         <section
@@ -238,49 +252,57 @@ export function LandingPage() {
           </div>
 
           <div className="landing-cap-grid" style={{ margin: 0, padding: 0 }}>
-            <article className="card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <Lock size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Role-Based Access &amp; IDOR Protection</h3>
-              </div>
-              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-                Server-enforced consumer, owner, and read-only auditor boundaries. Consumers receive
-                404 on other users&apos; requests to prevent ID enumeration.
-              </p>
-            </article>
+            <AnimatedContent delayMs={0}>
+              <SpotlightCard className="card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                  <Lock size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Role-Based Access &amp; IDOR Protection</h3>
+                </div>
+                <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                  Server-enforced consumer, owner, and read-only auditor boundaries. Consumers receive
+                  404 on other users&apos; requests to prevent ID enumeration.
+                </p>
+              </SpotlightCard>
+            </AnimatedContent>
 
-            <article className="card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <Zap size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Race-Safe Inbox &amp; Bulk Decisions</h3>
-              </div>
-              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-                Optimistic multi-select up to 50 requests with per-item day clamping, partial
-                rollback, and 409 conflict banners naming who acted.
-              </p>
-            </article>
+            <AnimatedContent delayMs={70}>
+              <SpotlightCard className="card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                  <Zap size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Race-Safe Inbox &amp; Bulk Decisions</h3>
+                </div>
+                <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                  Optimistic multi-select up to 50 requests with per-item day clamping, partial
+                  rollback, and 409 conflict banners naming who acted.
+                </p>
+              </SpotlightCard>
+            </AnimatedContent>
 
-            <article className="card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <GitFork size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Cytoscape Canvas Lineage &amp; Impact</h3>
-              </div>
-              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-                Barycenter-ordered 6-column DAG supporting 300 to 1,000 nodes smoothly, paired with
-                a single recursive CTE `/impact` query.
-              </p>
-            </article>
+            <AnimatedContent delayMs={140}>
+              <SpotlightCard className="card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                  <GitFork size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Cytoscape Canvas Lineage &amp; Impact</h3>
+                </div>
+                <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                  Barycenter-ordered 6-column DAG supporting 300 to 1,000 nodes smoothly, paired with
+                  a single recursive CTE `/impact` query.
+                </p>
+              </SpotlightCard>
+            </AnimatedContent>
 
-            <article className="card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <FileSearch size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Immutable Audit Log &amp; CSV Export</h3>
-              </div>
-              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-                PostgreSQL `BEFORE UPDATE/DELETE/TRUNCATE` triggers plus least-privilege `imdx_app`
-                grants and formula-injection-escaped CSV streaming.
-              </p>
-            </article>
+            <AnimatedContent delayMs={210}>
+              <SpotlightCard className="card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                  <FileSearch size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Immutable Audit Log &amp; CSV Export</h3>
+                </div>
+                <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                  PostgreSQL `BEFORE UPDATE/DELETE/TRUNCATE` triggers plus least-privilege `imdx_app`
+                  grants and formula-injection-escaped CSV streaming.
+                </p>
+              </SpotlightCard>
+            </AnimatedContent>
           </div>
         </section>
       </main>
