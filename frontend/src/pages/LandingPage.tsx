@@ -1,12 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
+  ArrowUpRight,
+  ClipboardList,
   Database,
   FileSearch,
   GitFork,
+  Inbox,
   Lock,
   Moon,
+  Play,
   Shield,
   Sun,
   Zap,
@@ -14,6 +17,15 @@ import {
 import { useTheme } from '../context/ThemeContext';
 
 const LAYERS = ['source', 'raw', 'clean', 'joined', 'mart', 'export'];
+
+const PREVIEW_NAV = [
+  { label: 'Overview', icon: Shield, active: true },
+  { label: 'Datasets', icon: Database, active: false },
+  { label: 'My Requests', icon: ClipboardList, active: false },
+  { label: 'Owner Inbox', icon: Inbox, active: false },
+  { label: 'Lineage', icon: GitFork, active: false },
+  { label: 'Audit Log', icon: FileSearch, active: false },
+];
 
 export function LandingPage() {
   const { theme, toggleTheme } = useTheme();
@@ -26,13 +38,14 @@ export function LandingPage() {
             <span className="sidebar-brand-mark" aria-hidden="true">
               <Shield size={16} />
             </span>
-            <span style={{ fontWeight: 700, letterSpacing: '-0.02em' }}>IMDX Console</span>
+            <span style={{ fontWeight: 700, letterSpacing: '-0.02em' }}>IMDX</span>
           </div>
 
           <nav className="landing-nav-links" aria-label="Landing navigation">
+            <a href="#top">Home</a>
             <a href="#capabilities">Capabilities</a>
-            <a href="#layers">6-Layer Graph</a>
-            <Link to="/login">Demo Accounts</Link>
+            <a href="#layers">Lineage</a>
+            <Link to="/login">Demo</Link>
           </nav>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -46,95 +59,140 @@ export function LandingPage() {
               {theme === 'light' ? <Moon size={15} aria-hidden /> : <Sun size={15} aria-hidden />}
               <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
             </button>
-            <Link to="/login" className="btn btn-sm btn-primary" style={{ textDecoration: 'none' }}>
+            <Link to="/login" className="btn btn-sm" style={{ textDecoration: 'none' }}>
               <span>Sign In</span>
-              <ArrowRight size={14} aria-hidden />
+            </Link>
+            <Link to="/login" className="btn btn-sm btn-primary" style={{ textDecoration: 'none' }}>
+              <span>Open Console</span>
+              <ArrowUpRight size={14} aria-hidden />
             </Link>
           </div>
         </header>
       </div>
 
-      <main>
+      <main id="top">
         <section className="landing-hero">
           <div className="landing-pill">
             <span className="badge badge-approved" style={{ padding: '0.1rem 0.45rem' }}>
               Live
             </span>
-            <span>300 datasets · 573 lineage edges · PostgreSQL append-only audit</span>
+            <span>300 datasets · 573 lineage edges · PostgreSQL audit</span>
           </div>
 
           <h1>
             Govern Data Access{' '}
-            <span className="landing-hero-accent">That Actually Scales.</span>
+            <span className="landing-hero-gradient">That Actually Scales.</span>
           </h1>
           <p
             style={{
-              maxWidth: 640,
+              maxWidth: 620,
               margin: '0 auto 1.75rem',
               color: 'var(--color-muted-fg)',
-              fontSize: '1.05rem',
+              fontSize: '1.02rem',
             }}
           >
-            Role-scoped dataset discovery, concurrency-safe owner approvals, real-time SSE status
-            updates, and transitive 6-layer impact analysis — built with zero ORM overhead.
+            Role-scoped dataset discovery, atomic race-safe owner approvals, live SSE updates, and
+            6-layer transitive impact analysis — built without heavy ORM overhead.
           </p>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <Link to="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>
               <span>Open Console</span>
-              <ArrowRight size={16} aria-hidden />
+              <ArrowUpRight size={16} aria-hidden />
             </Link>
             <a href="#capabilities" className="btn" style={{ textDecoration: 'none' }}>
-              <span>Explore Architecture</span>
+              <Play size={14} aria-hidden />
+              <span>Explore Platform</span>
             </a>
           </div>
 
           <div className="landing-preview" aria-label="Console preview">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.75rem 1.25rem',
-                borderBottom: '1px solid var(--color-border)',
-                background: 'var(--color-muted)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                <Shield size={15} aria-hidden style={{ color: 'var(--color-accent)' }} />
-                <span>Governance Overview</span>
+            <div className="landing-preview-shell">
+              <div className="landing-preview-sidebar" aria-hidden="true">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', padding: '0.25rem 0.4rem 0.65rem', fontWeight: 700 }}>
+                  <Shield size={15} style={{ color: 'var(--color-accent)' }} />
+                  <span>IMDX</span>
+                </div>
+                {PREVIEW_NAV.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.label}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        padding: '0.4rem 0.55rem',
+                        borderRadius: '6px',
+                        fontSize: '0.8rem',
+                        fontWeight: item.active ? 600 : 500,
+                        background: item.active ? 'var(--color-primary)' : 'transparent',
+                        color: item.active ? 'var(--color-on-primary)' : 'var(--color-muted-fg)',
+                      }}
+                    >
+                      <Icon size={13} />
+                      <span>{item.label}</span>
+                    </div>
+                  );
+                })}
               </div>
-              <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--color-muted-fg)' }}>
-                SSE · Last-Event-ID Replay
-              </span>
-            </div>
 
-            <div className="landing-preview-grid">
-              <div className="card" style={{ padding: '1rem' }}>
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-muted-fg)' }}>Cataloged Nodes</div>
-                <div className="tabular-nums" style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem' }}>
-                  300
+              <div style={{ padding: '1.1rem 1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
+                      Welcome back, Governance Team
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--color-muted-fg)' }}>
+                      Monitor dataset access, approvals, and lineage impact in real time.
+                    </div>
+                  </div>
+                  <span className="badge badge-approved">SSE Connected</span>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-success)', marginTop: '0.25rem' }}>
-                  6 layers · 573 edges
+
+                <div className="landing-preview-grid" style={{ padding: 0, marginBottom: '0.9rem' }}>
+                  <div className="card" style={{ padding: '0.75rem' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Total Datasets</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>300</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>6 layers · 573 edges</div>
+                  </div>
+                  <div className="card" style={{ padding: '0.75rem' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Race Protection</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>409</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--color-muted-fg)' }}>Atomic conditional UPDATE</div>
+                  </div>
+                  <div className="card" style={{ padding: '0.75rem' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Audit Integrity</div>
+                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>100%</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>Append-only triggers</div>
+                  </div>
                 </div>
-              </div>
-              <div className="card" style={{ padding: '1rem' }}>
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-muted-fg)' }}>Conflict Resolution</div>
-                <div className="tabular-nums" style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem' }}>
-                  409
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-muted-fg)', marginTop: '0.25rem' }}>
-                  Atomic conditional UPDATE
-                </div>
-              </div>
-              <div className="card" style={{ padding: '1rem' }}>
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-muted-fg)' }}>Audit Integrity</div>
-                <div className="tabular-nums" style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem' }}>
-                  100%
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-success)', marginTop: '0.25rem' }}>
-                  Trigger + role append-only
+
+                <div className="card" style={{ padding: '0.85rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+                    <span>Access &amp; Lineage Throughput</span>
+                    <span className="mono" style={{ color: 'var(--color-muted-fg)' }}>300 / 1,000 nodes</span>
+                  </div>
+                  <svg viewBox="0 0 600 110" width="100%" height="90" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="imdxArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+                        <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <g style={{ color: 'var(--color-accent)' }}>
+                      <path
+                        d="M0,85 C60,72 110,92 170,62 C230,34 290,56 350,40 C410,24 470,48 530,28 L600,22 L600,110 L0,110 Z"
+                        fill="url(#imdxArea)"
+                      />
+                      <path
+                        d="M0,85 C60,72 110,92 170,62 C230,34 290,56 350,40 C410,24 470,48 530,28 L600,22"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                      />
+                    </g>
+                  </svg>
                 </div>
               </div>
             </div>
@@ -151,7 +209,7 @@ export function LandingPage() {
           }}
         >
           <p style={{ fontSize: '0.82rem', color: 'var(--color-muted-fg)', fontWeight: 600, marginBottom: '0.75rem' }}>
-            TRANSITIVE LINEAGE ACROSS ALL 6 DATA LAYERS
+            TRUSTED ACROSS ALL 6 DATA LAYERS
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             {LAYERS.map((layer) => (
@@ -162,50 +220,68 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section id="capabilities" className="landing-cap-grid" aria-label="Platform capabilities">
-          <article className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <Lock size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-              <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Role-Based Access & IDOR Protection</h2>
-            </div>
-            <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-              Server-enforced consumer, owner, and read-only auditor boundaries. Consumers receive 404
-              on other users&apos; requests to prevent ID enumeration.
+        <section
+          id="capabilities"
+          style={{ maxWidth: 1120, margin: '3rem auto 0', padding: '0 1rem 4rem' }}
+          aria-label="Platform capabilities"
+        >
+          <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+            <span className="landing-pill" style={{ marginBottom: '0.6rem' }}>
+              Platform Overview
+            </span>
+            <h2 style={{ margin: '0 0 0.4rem', fontSize: '1.75rem', letterSpacing: '-0.02em' }}>
+              Every Capability You&apos;ll Ever Need
+            </h2>
+            <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.95rem' }}>
+              Built for strict role isolation, race-safe approvals, and full auditability.
             </p>
-          </article>
+          </div>
 
-          <article className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <Zap size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-              <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Race-Safe Inbox & Bulk Decisions</h2>
-            </div>
-            <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-              Optimistic multi-select up to 50 requests with per-item day clamping, partial rollback,
-              and 409 conflict banners naming who acted.
-            </p>
-          </article>
+          <div className="landing-cap-grid" style={{ margin: 0, padding: 0 }}>
+            <article className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                <Lock size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Role-Based Access &amp; IDOR Protection</h3>
+              </div>
+              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                Server-enforced consumer, owner, and read-only auditor boundaries. Consumers receive
+                404 on other users&apos; requests to prevent ID enumeration.
+              </p>
+            </article>
 
-          <article className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <GitFork size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-              <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Cytoscape Canvas Lineage & Impact</h2>
-            </div>
-            <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-              Barycenter-ordered 6-column DAG supporting 300 to 1,000 nodes smoothly, paired with a
-              single recursive CTE `/impact` query.
-            </p>
-          </article>
+            <article className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                <Zap size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Race-Safe Inbox &amp; Bulk Decisions</h3>
+              </div>
+              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                Optimistic multi-select up to 50 requests with per-item day clamping, partial
+                rollback, and 409 conflict banners naming who acted.
+              </p>
+            </article>
 
-          <article className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <FileSearch size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
-              <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Immutable Audit Log & CSV Export</h2>
-            </div>
-            <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
-              PostgreSQL `BEFORE UPDATE/DELETE/TRUNCATE` triggers plus least-privilege `imdx_app`
-              grants and formula-injection-escaped CSV streaming.
-            </p>
-          </article>
+            <article className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                <GitFork size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Cytoscape Canvas Lineage &amp; Impact</h3>
+              </div>
+              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                Barycenter-ordered 6-column DAG supporting 300 to 1,000 nodes smoothly, paired with
+                a single recursive CTE `/impact` query.
+              </p>
+            </article>
+
+            <article className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                <FileSearch size={18} aria-hidden style={{ color: 'var(--color-accent)' }} />
+                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Immutable Audit Log &amp; CSV Export</h3>
+              </div>
+              <p style={{ margin: 0, color: 'var(--color-muted-fg)', fontSize: '0.92rem' }}>
+                PostgreSQL `BEFORE UPDATE/DELETE/TRUNCATE` triggers plus least-privilege `imdx_app`
+                grants and formula-injection-escaped CSV streaming.
+              </p>
+            </article>
+          </div>
         </section>
       </main>
     </div>

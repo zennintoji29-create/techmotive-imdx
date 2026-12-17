@@ -77,6 +77,7 @@ export function App() {
           <SseProvider>
             <Routes>
               <Route path="/" element={<LandingOrRedirect />} />
+              <Route path="/landing" element={<LandingPage />} />
               <Route element={<Layout />}>
               <Route path="/login" element={<LoginPage />} />
               <Route

@@ -1,16 +1,16 @@
 :root {
-  /* Light mode: Color Hunt palette (#DDE6ED, #9DB2BF, #526D82, #27374D) */
+  /* Light mode: strictly Color Hunt palette (#27374D, #526D82, #9DB2BF, #DDE6ED) */
   --color-primary: #27374d;
   --color-on-primary: #ffffff;
   --color-secondary: #526d82;
   --color-accent: #27374d;
-  --color-accent-hover: #1b2838;
+  --color-accent-hover: #526d82;
   --color-on-accent: #ffffff;
   --color-bg: #dde6ed;
-  --color-fg: #1b2636;
+  --color-fg: #27374d;
   --color-card: #ffffff;
-  --color-muted: #edf2f6;
-  --color-muted-fg: #334759;
+  --color-muted: #dde6ed;
+  --color-muted-fg: #27374d;
   --color-border: #9db2bf;
   --color-border-strong: #526d82;
   --color-destructive: #b91c1c;
@@ -413,7 +413,7 @@ dialog.modal::backdrop {
   position: sticky;
   top: 0;
   background: var(--color-muted);
-  color: var(--color-secondary);
+  color: var(--color-fg);
   font-weight: 700;
   font-size: 0.76rem;
   text-transform: uppercase;
@@ -745,7 +745,57 @@ dialog.modal::backdrop {
     display: none;
   }
   .landing-preview-grid,
-  .landing-cap-grid {
+  .landing-cap-grid,
+  .kpi-grid {
     grid-template-columns: 1fr;
   }
+  .landing-preview-shell {
+    grid-template-columns: 1fr !important;
+  }
+  .landing-preview-sidebar {
+    display: none !important;
+  }
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.kpi-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1.05rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.landing-hero-gradient {
+  background: linear-gradient(90deg, #38bdf8 0%, #34d399 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme='light'] .landing-hero-gradient {
+  background: linear-gradient(90deg, #27374d 0%, #526d82 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.landing-preview-shell {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+}
+
+.landing-preview-sidebar {
+  border-right: 1px solid var(--color-border);
+  padding: 1rem 0.75rem;
+  background: var(--color-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
 }
