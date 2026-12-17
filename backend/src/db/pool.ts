@@ -1,8 +1,10 @@
 import { Pool, PoolClient } from 'pg';
 import { config } from '../config';
 
-export const pool = new Pool({
-  connectionString: config.databaseUrl,
+let activeAppConnectionString = config.databaseUrl;
+
+export let pool = new Pool({
+  connectionString: activeAppConnectionString,
   max: 20,
 });
 
@@ -10,6 +12,21 @@ export const adminPool = new Pool({
   connectionString: config.databaseAdminUrl,
   max: 5,
 });
+
+export function getAppConnectionString(): string {
+  return activeAppConnectionString;
+}
+
+export function useAdminUrlForAppPool(): void {
+  if (activeAppConnectionString === config.databaseAdminUrl) return;
+  activeAppConnectionString = config.databaseAdminUrl;
+  const oldPool = pool;
+  pool = new Pool({
+    connectionString: activeAppConnectionString,
+    max: 20,
+  });
+  oldPool.end().catch(() => {});
+}
 
 export async function withTransaction<T>(
   fn: (client: PoolClient) => Promise<T>

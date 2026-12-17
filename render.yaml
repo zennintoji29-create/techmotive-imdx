@@ -32,4 +32,4 @@ services:
       - key: DAY_SECONDS
         value: "86400"
       - key: ALLOWED_ORIGINS
-        value: https://your-frontend.vercel.app
+        value: https://imdxtch.vercel.app,https://frontend-rouge-seven-81.vercel.app

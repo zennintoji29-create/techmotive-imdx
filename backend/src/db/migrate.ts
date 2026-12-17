@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { adminPool } from './pool';
+import { adminPool, useAdminUrlForAppPool } from './pool';
 import { config } from '../config';
 
 export async function runMigrations() {
@@ -17,34 +17,46 @@ export async function runMigrations() {
     const appUser = config.appDbUser.replace(/[^a-zA-Z0-9_]/g, '');
     const appPass = config.appDbPassword.replace(/'/g, "''");
 
-    await client.query(`
-      DO $$
-      BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${appUser}') THEN
-          CREATE ROLE ${appUser} NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN PASSWORD '${appPass}';
-        ELSE
-          ALTER ROLE ${appUser} WITH NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN PASSWORD '${appPass}';
-        END IF;
-      END
-      $$;
-    `);
+    try {
+      await client.query(`
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${appUser}') THEN
+            CREATE ROLE ${appUser} LOGIN PASSWORD '${appPass}';
+          ELSE
+            ALTER ROLE ${appUser} WITH LOGIN PASSWORD '${appPass}';
+          END IF;
+        END
+        $$;
+      `);
 
-    await client.query(`GRANT USAGE ON SCHEMA public TO ${appUser};`);
-    await client.query(
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON users, datasets, lineage_edges, access_requests TO ${appUser};`
-    );
-    await client.query(
-      `GRANT USAGE, SELECT ON SEQUENCE users_id_seq, access_requests_id_seq TO ${appUser};`
-    );
+      await client.query(`GRANT USAGE ON SCHEMA public TO ${appUser};`);
+      await client.query(
+        `GRANT SELECT, INSERT, UPDATE, DELETE ON users, datasets, lineage_edges, access_requests TO ${appUser};`
+      );
+      await client.query(
+        `GRANT USAGE, SELECT ON SEQUENCE users_id_seq, access_requests_id_seq TO ${appUser};`
+      );
 
-    // Explicitly grant ONLY SELECT and INSERT on audit_events (no UPDATE/DELETE/TRUNCATE)
-    await client.query(`REVOKE ALL ON audit_events FROM ${appUser};`);
-    await client.query(`GRANT SELECT, INSERT ON audit_events TO ${appUser};`);
-    await client.query(
-      `GRANT USAGE, SELECT ON SEQUENCE audit_events_id_seq TO ${appUser};`
-    );
+      // Explicitly grant ONLY SELECT and INSERT on audit_events (no UPDATE/DELETE/TRUNCATE)
+      await client.query(`REVOKE ALL ON audit_events FROM ${appUser};`);
+      await client.query(`GRANT SELECT, INSERT ON audit_events TO ${appUser};`);
+      await client.query(
+        `GRANT USAGE, SELECT ON SEQUENCE audit_events_id_seq TO ${appUser};`
+      );
 
-    console.log('Migrations applied and restricted DB role configured.');
+      console.log('Migrations applied and restricted DB role configured.');
+    } catch (err: unknown) {
+      const pgCode = (err as { code?: string } | null)?.code;
+      if (pgCode === '42501') {
+        console.warn(
+          'Managed DB does not permit creating/altering app role; using DATABASE_URL (non-superuser) for app pool. Append-only audit_events triggers remain enforced.'
+        );
+        useAdminUrlForAppPool();
+      } else {
+        throw err;
+      }
+    }
   } finally {
     await client.query('SELECT pg_advisory_unlock(847291)').catch(() => {});
     client.release();

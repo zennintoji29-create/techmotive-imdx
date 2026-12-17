@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 import { Client } from 'pg';
-import { config } from '../config';
+import { getAppConnectionString } from '../db/pool';
 import { AuthUser } from '../middleware/auth';
 
 export interface AuditEventPayload {
@@ -30,7 +30,7 @@ let listenClient: Client | null = null;
 export async function startPgListener() {
   if (listenClient) return;
   try {
-    listenClient = new Client({ connectionString: config.databaseUrl });
+    listenClient = new Client({ connectionString: getAppConnectionString() });
     await listenClient.connect();
     await listenClient.query('LISTEN audit_events_channel');
     listenClient.on('notification', (msg) => {
