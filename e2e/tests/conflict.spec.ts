@@ -27,13 +27,27 @@ test('two-owners concurrent approve conflict & live consumer SSE update', async 
     // Find a dataset owned by alice, bob from the API so the test is deterministic
     const aliceDatasetId = await c1Page.evaluate(async () => {
       const token = localStorage.getItem('imdx_token');
-      const res = await fetch('http://localhost:3001/datasets?limit=100', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      const found = data.items.find((d: { owner_team: string[] }) =>
-        d.owner_team.includes('alice')
+      const [dsRes, reqRes] = await Promise.all([
+        fetch('http://localhost:3001/datasets?limit=100', {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch('http://localhost:3001/requests?status=pending', {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+      const data = await dsRes.json();
+      const reqData = await reqRes.json();
+      const pendingIds = new Set(
+        (reqData.items || []).map((r: { dataset_id: string }) => r.dataset_id)
       );
+      const found =
+        data.items.find(
+          (d: { id: string; owner_team: string[] }) =>
+            d.owner_team.includes('alice') && !pendingIds.has(d.id)
+        ) ||
+        data.items.find((d: { owner_team: string[] }) =>
+          d.owner_team.includes('alice')
+        );
       return found.id as string;
     });
     await c1Page.goto(`/datasets/${aliceDatasetId}`);
@@ -65,10 +79,10 @@ test('two-owners concurrent approve conflict & live consumer SSE update', async 
     await expect(aliceCard).toBeVisible();
     await expect(bobCard).toBeVisible();
 
-    // 3. Both click Approve simultaneously
+    // 3. Both click Approve simultaneously (dispatchEvent avoids Playwright retrying if SSE removes the card 1ms earlier)
     await Promise.all([
-      aliceCard.getByRole('button', { name: 'Approve' }).click(),
-      bobCard.getByRole('button', { name: 'Approve' }).click(),
+      aliceCard.getByRole('button', { name: 'Approve' }).dispatchEvent('click'),
+      bobCard.getByRole('button', { name: 'Approve' }).dispatchEvent('click'),
     ]);
 
     // 4. Exactly one sees the conflict banner naming who acted

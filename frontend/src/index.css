@@ -787,6 +787,56 @@ dialog.modal::backdrop {
   gap: 1rem;
 }
 
+.login-shell {
+  min-height: calc(100vh - 120px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 0 2.5rem;
+}
+
+.login-split {
+  width: 100%;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+.login-brand-panel {
+  border-radius: 14px;
+  border: 1px solid var(--color-border);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--color-card);
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme='dark'] .login-brand-panel {
+  background:
+    radial-gradient(ellipse 85% 60% at 15% 0%, rgba(16, 185, 129, 0.18), transparent 65%),
+    #111113;
+}
+
+[data-theme='light'] .login-brand-panel {
+  background:
+    radial-gradient(ellipse 85% 60% at 15% 0%, rgba(82, 109, 130, 0.16), transparent 65%),
+    #ffffff;
+}
+
+@media (max-width: 899px) {
+  .login-split {
+    grid-template-columns: 1fr;
+    max-width: 440px;
+  }
+  .login-brand-panel {
+    display: none;
+  }
+}
+
 @media (max-width: 767px) {
   .landing-nav-links {
     display: none;

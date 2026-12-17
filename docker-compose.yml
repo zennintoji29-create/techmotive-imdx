@@ -16,6 +16,17 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build:
       context: .
@@ -24,10 +35,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       PORT: 3001
       DATABASE_URL: postgresql://${POSTGRES_USER:-imdx_admin}:${POSTGRES_PASSWORD:-imdx_admin_pass}@db:5432/${POSTGRES_DB:-imdx}
       APP_DATABASE_URL: postgresql://${APP_DB_USER:-imdx_app}:${APP_DB_PASSWORD:-imdx_app_pass}@db:5432/${POSTGRES_DB:-imdx}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-in-production-min-32-chars}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       DAY_SECONDS: ${DAY_SECONDS:-86400}

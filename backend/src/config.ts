@@ -66,6 +66,7 @@ export const config = {
   allowedOrigins,
   appDbUser,
   appDbPassword,
+  redisUrl: process.env.REDIS_URL || '',
   graphJsonPath:
     process.env.GRAPH_JSON_PATH ||
     path.resolve(process.cwd(), '../Track2_Fullstack_Frontend/graph.json'),
