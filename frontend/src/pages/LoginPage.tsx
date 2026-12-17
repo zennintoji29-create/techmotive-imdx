@@ -3,14 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const DEMO_ACCOUNTS = [
-  { username: 'consumer1', label: 'Consumer 1 (Maya Lin)', role: 'consumer' },
-  { username: 'consumer2', label: 'Consumer 2 (Liam Patel)', role: 'consumer' },
-  { username: 'alice', label: 'Owner A (Alice Chen)', role: 'owner' },
-  { username: 'bob', label: 'Owner B (Bob Rivera)', role: 'owner' },
-  { username: 'auditor', label: 'Auditor (Elena Vance)', role: 'auditor' },
-];
-
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -110,29 +102,6 @@ export function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-
-        <hr style={{ margin: '1.25rem 0', border: 0, borderTop: '1px solid var(--color-border)' }} />
-
-        <div>
-          <p style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-muted-fg)', margin: '0 0 0.5rem' }}>
-            Quick sign-in (demo password: <code>password123</code>):
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.username}
-                type="button"
-                className="btn"
-                style={{ justifyContent: 'space-between' }}
-                disabled={submitting}
-                onClick={() => doLogin(acc.username, 'password123')}
-              >
-                <span>{acc.label}</span>
-                <span className="badge badge-internal">{acc.role}</span>
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );
