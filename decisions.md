@@ -47,3 +47,13 @@
 - **Design System (`design-system/imdx-console/MASTER.md`)**: Built with `ui-ux-pro-max` (`--variance 2 --motion 5 --density 7`): Minimalism & Swiss Style light theme (`#0F172A` primary, `#0369A1` accent/CTA, `#F8FAFC` background, `#FFFFFF` card, `#E2E8F0` border, `#DC2626` destructive), paired with `Fira Sans` body and `Fira Code` headings/tabular numerals.
 - **Motion & Reduced Motion**: CSS transitions animate only `transform` and `opacity` (`120ms` hover/press, `200ms` UI controls, `280ms` panel/drawer; enter `cubic-bezier(0.2, 0, 0, 1)`, exit `cubic-bezier(0.4, 0, 1, 1)`). Route navigation uses `document.startViewTransition` with graceful fallback. `@media (prefers-reduced-motion: reduce)` disables animations/transitions globally and skips `cy.animate` in `LineagePage.tsx`.
 - **Accessibility**: All icons are `lucide-react` SVGs (`aria-hidden="true"` when decorative); badges pair color + icon + text; mobile views (`<= 767px`) use stacked cards, `<= 4` bottom-nav items, and `>= 44px` touch targets; native `<dialog>` handles focus trapping/Esc dismissal; `aria-live="polite"` announces SSE updates and bulk-cap limits. Verified with `axe-core` WCAG 2.1 AA across all 7 views (**0 violations**, 0 serious/critical) and authenticated Lighthouse mobile on `/datasets` (**Perf 100, A11y 100, Best Practices 100, SEO 91**).
+
+
+## Q7: Production Deployment (Render + Vercel)
+- **Live URLs**:
+  - Frontend (Vercel): `https://imdxtch.vercel.app` (and `https://frontend-rouge-seven-81.vercel.app`)
+  - Backend API (Render): `https://imdx-api.onrender.com`
+- **Managed PostgreSQL Role Decision (`42501` fix)**:
+  - Render's managed PostgreSQL tenant role (`imdx_admin`) does not have `SUPERUSER` privileges, so `ALTER ROLE imdx_app WITH NOSUPERUSER ...` failed with SQLSTATE `42501` on initial deploy.
+  - Updated `backend/src/db/migrate.ts`, `backend/src/db/pool.ts`, and `backend/src/services/events.ts` to omit `NOSUPERUSER` in role DDL and fall back cleanly to `DATABASE_URL` (which is already a non-superuser on Render) when `42501` is returned, while `audit_events` `BEFORE UPDATE/DELETE/TRUNCATE` triggers continue enforcing append-only immutability at the database layer.
+  - Local Docker Compose still creates and connects as the restricted `imdx_app` role (verified by `backend/tests/api.test.ts` and `backend/tests/security.test.ts`).
