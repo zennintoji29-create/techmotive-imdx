@@ -42,7 +42,7 @@ export function LandingPage() {
           </div>
 
           <nav className="landing-nav-links" aria-label="Landing navigation">
-            <a href="#top">Home</a>
+            <a href="#top" className="landing-nav-active">Home</a>
             <a href="#capabilities">Capabilities</a>
             <a href="#layers">Lineage</a>
             <Link to="/login">Demo</Link>

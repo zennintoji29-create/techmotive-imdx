@@ -49,7 +49,7 @@ export function LoginPage() {
   };
 
   return (
-    <div style={{ maxWidth: 440, margin: '2rem auto' }}>
+    <div style={{ maxWidth: 440, margin: '0 auto', padding: '1rem 0 2rem' }}>
       <div className="card">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
           <Shield size={22} aria-hidden style={{ color: 'var(--color-accent)' }} />
