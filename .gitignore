@@ -8,3 +8,8 @@ coverage/
 playwright-report/
 test-results/
 .DS_Store
+image.png
+image copy.png
+IMDX_Interview_Prep_Guide.pdf
+.env.*
+!.env.example
