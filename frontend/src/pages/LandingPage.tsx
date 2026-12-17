@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { m } from 'motion/react';
 import {
   ArrowUpRight,
   ClipboardList,
@@ -31,8 +32,19 @@ const PREVIEW_NAV = [
   { label: 'Audit Log', icon: FileSearch, active: false },
 ];
 
+const CHART_POINTS = [
+  { x: 0, y: 85, label: 'Source', count: '50 nodes' },
+  { x: 120, y: 74, label: 'Raw', count: '100 nodes' },
+  { x: 240, y: 52, label: 'Clean', count: '150 nodes' },
+  { x: 360, y: 40, label: 'Joined', count: '210 nodes' },
+  { x: 480, y: 34, label: 'Mart', count: '260 nodes' },
+  { x: 600, y: 22, label: 'Export', count: '300 nodes' },
+];
+
 export function LandingPage() {
   const { theme, toggleTheme } = useTheme();
+  const [activeNav, setActiveNav] = useState<'home' | 'capabilities' | 'layers'>('home');
+  const [hoveredIdx, setHoveredIdx] = useState<number>(3);
 
   return (
     <div className="landing-root">
@@ -46,9 +58,31 @@ export function LandingPage() {
           </div>
 
           <nav className="landing-nav-links" aria-label="Landing navigation">
-            <a href="#top" className="landing-nav-active">Home</a>
-            <a href="#capabilities">Capabilities</a>
-            <a href="#layers">Lineage</a>
+            {[
+              { id: 'home' as const, href: '#top', label: 'Home' },
+              { id: 'capabilities' as const, href: '#capabilities', label: 'Capabilities' },
+              { id: 'layers' as const, href: '#layers', label: 'Lineage' },
+            ].map((item) => {
+              const isActive = activeNav === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => setActiveNav(item.id)}
+                  className={isActive ? 'landing-nav-active' : ''}
+                >
+                  {isActive && (
+                    <m.span
+                      layoutId="landing-nav-pill"
+                      className="landing-nav-pill-bg"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+                </a>
+              );
+            })}
             <Link to="/login">Demo</Link>
           </nav>
 
@@ -113,103 +147,162 @@ export function LandingPage() {
           </div>
 
           <AnimatedContent delayMs={120}>
-          <div className="landing-preview" aria-label="Console preview">
-            <div className="landing-preview-shell">
-              <div className="landing-preview-sidebar" aria-hidden="true">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', padding: '0.25rem 0.4rem 0.65rem', fontWeight: 700 }}>
-                  <Shield size={15} style={{ color: 'var(--color-accent)' }} />
-                  <span>IMDX</span>
+            <div className="landing-preview" aria-label="Console preview">
+              <div className="landing-preview-shell">
+                <div className="landing-preview-sidebar" aria-hidden="true">
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.45rem',
+                      padding: '0.25rem 0.4rem 0.65rem',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <Shield size={15} style={{ color: 'var(--color-accent)' }} />
+                    <span>IMDX</span>
+                  </div>
+                  {PREVIEW_NAV.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.label}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.45rem',
+                          padding: '0.4rem 0.55rem',
+                          borderRadius: '6px',
+                          fontSize: '0.8rem',
+                          fontWeight: item.active ? 600 : 500,
+                          background: item.active ? 'var(--color-primary)' : 'transparent',
+                          color: item.active ? 'var(--color-on-primary)' : 'var(--color-muted-fg)',
+                        }}
+                      >
+                        <Icon size={13} />
+                        <span>{item.label}</span>
+                      </div>
+                    );
+                  })}
                 </div>
-                {PREVIEW_NAV.map((item) => {
-                  const Icon = item.icon;
-                  return (
+
+                <div style={{ padding: '1.1rem 1.25rem' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '0.9rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
+                        Welcome back, Governance Team
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--color-muted-fg)' }}>
+                        Monitor dataset access, approvals, and lineage impact in real time.
+                      </div>
+                    </div>
+                    <span className="badge badge-approved">SSE Connected</span>
+                  </div>
+
+                  <div className="landing-preview-grid" style={{ padding: 0, marginBottom: '0.9rem' }}>
+                    <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>
+                        Total Datasets
+                      </div>
+                      <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                        <CountUp to={300} />
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>
+                        6 layers · 573 edges
+                      </div>
+                    </SpotlightCard>
+                    <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>
+                        Race Protection
+                      </div>
+                      <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                        <CountUp to={409} />
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--color-muted-fg)' }}>
+                        Atomic conditional UPDATE
+                      </div>
+                    </SpotlightCard>
+                    <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>
+                        Audit Integrity
+                      </div>
+                      <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
+                        <CountUp to={100} suffix="%" />
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>
+                        Append-only triggers
+                      </div>
+                    </SpotlightCard>
+                  </div>
+
+                  <div className="card" style={{ padding: '0.85rem', position: 'relative' }}>
                     <div
-                      key={item.label}
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.45rem',
-                        padding: '0.4rem 0.55rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: item.active ? 600 : 500,
-                        background: item.active ? 'var(--color-primary)' : 'transparent',
-                        color: item.active ? 'var(--color-on-primary)' : 'var(--color-muted-fg)',
+                        justifyContent: 'space-between',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        marginBottom: '0.5rem',
                       }}
                     >
-                      <Icon size={13} />
-                      <span>{item.label}</span>
+                      <span>Access &amp; Lineage Throughput</span>
+                      <span className="mono tabular-nums" style={{ color: 'var(--color-muted-fg)' }}>
+                        {CHART_POINTS[hoveredIdx].label}: {CHART_POINTS[hoveredIdx].count}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-
-              <div style={{ padding: '1.1rem 1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
-                      Welcome back, Governance Team
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--color-muted-fg)' }}>
-                      Monitor dataset access, approvals, and lineage impact in real time.
-                    </div>
+                    <svg viewBox="0 0 600 110" width="100%" height="92" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="imdxArea" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+                          <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
+                        </linearGradient>
+                      </defs>
+                      <g style={{ color: 'var(--color-accent)' }}>
+                        <path
+                          d="M0,85 C60,78 90,78 120,74 C160,65 200,58 240,52 C280,46 320,44 360,40 C400,36 440,37 480,34 C520,30 560,26 600,22 L600,110 L0,110 Z"
+                          fill="url(#imdxArea)"
+                        />
+                        <path
+                          d="M0,85 C60,78 90,78 120,74 C160,65 200,58 240,52 C280,46 320,44 360,40 C400,36 440,37 480,34 C520,30 560,26 600,22"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                        />
+                        <line
+                          x1={CHART_POINTS[hoveredIdx].x}
+                          y1={0}
+                          x2={CHART_POINTS[hoveredIdx].x}
+                          y2={110}
+                          stroke="currentColor"
+                          strokeOpacity="0.25"
+                          strokeDasharray="3 3"
+                        />
+                        {CHART_POINTS.map((pt, idx) => (
+                          <circle
+                            key={pt.label}
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={idx === hoveredIdx ? 6 : 4}
+                            fill={idx === hoveredIdx ? 'currentColor' : 'var(--color-card)'}
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            style={{ cursor: 'pointer' }}
+                            onMouseEnter={() => setHoveredIdx(idx)}
+                          />
+                        ))}
+                      </g>
+                    </svg>
                   </div>
-                  <span className="badge badge-approved">SSE Connected</span>
-                </div>
-
-                <div className="landing-preview-grid" style={{ padding: 0, marginBottom: '0.9rem' }}>
-                  <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Total Datasets</div>
-                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
-                      <CountUp to={300} />
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>6 layers · 573 edges</div>
-                  </SpotlightCard>
-                  <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Race Protection</div>
-                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
-                      <CountUp to={409} />
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--color-muted-fg)' }}>Atomic conditional UPDATE</div>
-                  </SpotlightCard>
-                  <SpotlightCard className="card" style={{ padding: '0.75rem' }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-muted-fg)' }}>Audit Integrity</div>
-                    <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 700 }}>
-                      <CountUp to={100} suffix="%" />
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--color-success)' }}>Append-only triggers</div>
-                  </SpotlightCard>
-                </div>
-
-                <div className="card" style={{ padding: '0.85rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-                    <span>Access &amp; Lineage Throughput</span>
-                    <span className="mono" style={{ color: 'var(--color-muted-fg)' }}>300 / 1,000 nodes</span>
-                  </div>
-                  <svg viewBox="0 0 600 110" width="100%" height="90" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="imdxArea" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
-                        <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
-                      </linearGradient>
-                    </defs>
-                    <g style={{ color: 'var(--color-accent)' }}>
-                      <path
-                        d="M0,85 C60,72 110,92 170,62 C230,34 290,56 350,40 C410,24 470,48 530,28 L600,22 L600,110 L0,110 Z"
-                        fill="url(#imdxArea)"
-                      />
-                      <path
-                        d="M0,85 C60,72 110,92 170,62 C230,34 290,56 350,40 C410,24 470,48 530,28 L600,22"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                      />
-                    </g>
-                  </svg>
                 </div>
               </div>
             </div>
-          </div>
           </AnimatedContent>
         </section>
 
@@ -222,21 +315,35 @@ export function LandingPage() {
             textAlign: 'center',
           }}
         >
-          <p style={{ fontSize: '0.82rem', color: 'var(--color-muted-fg)', fontWeight: 600, marginBottom: '0.75rem' }}>
+          <p
+            style={{
+              fontSize: '0.82rem',
+              color: 'var(--color-muted-fg)',
+              fontWeight: 600,
+              marginBottom: '0.75rem',
+            }}
+          >
             TRUSTED ACROSS ALL 6 DATA LAYERS
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {LAYERS.map((layer) => (
-              <span key={layer} className="badge badge-internal mono">
+            {LAYERS.map((layer, idx) => (
+              <m.span
+                key={layer}
+                className="badge badge-internal mono"
+                initial={{ opacity: 0, y: 8 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.5 }}
+                transition={{ duration: 0.25, delay: idx * 0.06 }}
+              >
                 {layer}
-              </span>
+              </m.span>
             ))}
           </div>
         </section>
 
         <section
           id="capabilities"
-          style={{ maxWidth: 1120, margin: '3rem auto 0', padding: '0 1rem 4rem' }}
+          style={{ maxWidth: 1120, margin: '3rem auto 0', padding: '0 1rem 3rem' }}
           aria-label="Platform capabilities"
         >
           <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
@@ -306,6 +413,32 @@ export function LandingPage() {
           </div>
         </section>
       </main>
+
+      <footer
+        style={{
+          maxWidth: 1120,
+          margin: '0 auto',
+          padding: '1.5rem 1rem 2.5rem',
+          borderTop: '1px solid var(--color-border)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '1rem',
+          fontSize: '0.85rem',
+          color: 'var(--color-muted-fg)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Shield size={15} aria-hidden style={{ color: 'var(--color-accent)' }} />
+          <span style={{ fontWeight: 600, color: 'var(--color-fg)' }}>IMDX Data Access Console</span>
+        </div>
+        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+          <Link to="/login">Sign In</Link>
+          <Link to="/datasets">Datasets</Link>
+          <Link to="/lineage">Lineage</Link>
+        </div>
+      </footer>
     </div>
   );
 }

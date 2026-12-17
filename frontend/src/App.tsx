@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SseProvider } from './context/SseContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -11,9 +12,12 @@ import { DatasetsPage } from './pages/DatasetsPage';
 import { DatasetDetailPage } from './pages/DatasetDetailPage';
 import { MyRequestsPage } from './pages/MyRequestsPage';
 import { InboxPage } from './pages/InboxPage';
-import { LineagePage } from './pages/LineagePage';
 import { AuditPage } from './pages/AuditPage';
 import { UserRole } from './api/types';
+
+const LineagePage = lazy(() =>
+  import('./pages/LineagePage').then((mod) => ({ default: mod.LineagePage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -72,9 +76,11 @@ function DefaultRedirect() {
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <AuthProvider>
-          <SseProvider>
+      <MotionConfig reducedMotion="user">
+        <LazyMotion features={domAnimation}>
+          <ThemeProvider>
+            <AuthProvider>
+              <SseProvider>
             <Routes>
               <Route path="/" element={<LandingOrRedirect />} />
               <Route path="/landing" element={<LandingPage />} />
@@ -116,7 +122,15 @@ export function App() {
                 path="/lineage"
                 element={
                   <RequireAuth>
-                    <LineagePage />
+                    <Suspense
+                      fallback={
+                        <div className="panel" aria-busy="true" aria-label="Loading lineage explorer">
+                          <div className="skeleton" style={{ height: 480 }} />
+                        </div>
+                      }
+                    >
+                      <LineagePage />
+                    </Suspense>
                   </RequireAuth>
                 }
               />
@@ -131,9 +145,11 @@ export function App() {
               <Route path="*" element={<DefaultRedirect />} />
             </Route>
           </Routes>
-          </SseProvider>
-        </AuthProvider>
-      </ThemeProvider>
+              </SseProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </LazyMotion>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

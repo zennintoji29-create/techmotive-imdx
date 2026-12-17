@@ -92,6 +92,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
 code,
 .mono {
   font-family: var(--font-mono);
@@ -144,7 +150,7 @@ textarea {
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -577,16 +583,29 @@ dialog.modal::backdrop {
   padding: 0.5rem 0.7rem;
   border-radius: var(--radius-md);
   color: var(--color-muted-fg);
+  position: relative;
 }
 
 .sidebar-nav .nav-link.active {
-  background: var(--color-primary);
+  background: transparent;
   color: var(--color-on-primary);
 }
 
 [data-theme='dark'] .sidebar-nav .nav-link.active {
-  background: #1c1c21;
+  background: transparent;
   color: #fafafa;
+}
+
+.sidebar-active-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  z-index: 0;
+}
+
+[data-theme='dark'] .sidebar-active-bg {
+  background: #1c1c21;
   border: 1px solid #2e2e35;
 }
 
@@ -688,12 +707,20 @@ dialog.modal::backdrop {
   font-weight: 500;
   padding: 0.35rem 0.85rem;
   border-radius: 999px;
+  position: relative;
 }
 
 .landing-nav-links a.landing-nav-active {
-  background: var(--color-primary);
   color: var(--color-on-primary);
   font-weight: 600;
+}
+
+.landing-nav-pill-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--color-primary);
+  z-index: 0;
 }
 
 .landing-nav-links a:hover {

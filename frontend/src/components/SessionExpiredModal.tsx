@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { m } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 
 export function SessionExpiredModal() {
@@ -44,6 +45,12 @@ export function SessionExpiredModal() {
       aria-labelledby="session-expired-title"
       onCancel={(e) => e.preventDefault()}
     >
+      <m.div
+        key={sessionExpired ? 'open' : 'closed'}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+      >
       <h2 id="session-expired-title" style={{ marginTop: 0 }}>
         Session Expired
       </h2>
@@ -90,6 +97,7 @@ export function SessionExpiredModal() {
           </button>
         </div>
       </form>
+      </m.div>
     </dialog>
   );
 }

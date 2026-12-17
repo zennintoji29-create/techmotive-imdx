@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { m } from 'motion/react';
 import {
   ClipboardList,
   Database,
@@ -147,8 +148,20 @@ export function Layout() {
                   onClick={(e) => handleNavClick(e, item.to)}
                   className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                 >
-                  <Icon size={16} aria-hidden />
-                  <span>{item.label}</span>
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <m.span
+                          layoutId="sidebar-active-pill"
+                          className="sidebar-active-bg"
+                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Icon size={16} aria-hidden style={{ position: 'relative', zIndex: 1 }} />
+                      <span style={{ position: 'relative', zIndex: 1 }}>{item.label}</span>
+                    </>
+                  )}
                 </NavLink>
               );
             })}
